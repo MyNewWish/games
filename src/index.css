@@ -1,9 +1,71 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
 @import 'tailwindcss';
 
+/*
+ * Design tokens from docs/design/store-ux/tokens.json.
+ * Colours switch with the system theme; utilities read the variables
+ * (e.g. `bg-surface`, `text-muted`, `border-line`).
+ */
 :root {
   color-scheme: light dark;
+  --app-bg: #f6f6f4;
+  --app-surface: #ffffff;
+  --app-line: #e3e3df;
+  --app-ink: #18181b;
+  --app-muted: #5c5c64;
+  --app-accent: #2f5bea;
+  --app-on-accent: #ffffff;
+  --app-danger: #b42318;
+  --app-on-danger: #ffffff;
+  --app-stage: #fbf6ee;
+  --app-pressed: #ededea;
+  --app-track: rgb(24 24 27 / 0.1);
+  --app-scrim: rgb(24 24 27 / 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app-bg: #0e0f11;
+    --app-surface: #18191d;
+    --app-line: #2b2c32;
+    --app-ink: #f3f3f4;
+    --app-muted: #a3a3ad;
+    --app-accent: #8ea6ff;
+    --app-on-accent: #0e0f11;
+    --app-danger: #ff8b7e;
+    --app-on-danger: #1a0b09;
+    --app-stage: #16130e;
+    --app-pressed: #25262c;
+    --app-track: rgb(255 255 255 / 0.12);
+    --app-scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--app-bg);
+  --color-surface: var(--app-surface);
+  --color-line: var(--app-line);
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-accent: var(--app-accent);
+  --color-on-accent: var(--app-on-accent);
+  --color-danger: var(--app-danger);
+  --color-on-danger: var(--app-on-danger);
+  --color-stage: var(--app-stage);
+  --color-pressed: var(--app-pressed);
+  --color-track: var(--app-track);
+  --color-scrim: var(--app-scrim);
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
 }
 
 body {
-  @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  @apply bg-bg font-sans text-[15px] leading-normal text-ink antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
 }
