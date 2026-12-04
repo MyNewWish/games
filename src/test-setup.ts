@@ -11,4 +11,6 @@ window.scrollTo = () => {};
 // Test globals are off, so Testing Library can't register its own cleanup.
 afterEach(() => {
   cleanup();
+  // Tests that render <App> without a storage backend use jsdom's localStorage.
+  localStorage.clear();
 });

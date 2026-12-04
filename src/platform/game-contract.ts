@@ -29,9 +29,99 @@ export interface GamePreview {
   readonly video?: { readonly webm: string; readonly mp4?: string };
 }
 
-/** Services the platform hands a game when it mounts. Grows with later tickets. */
+/** A value that survives `JSON.stringify` → `JSON.parse` unchanged. */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
+
+/**
+ * A game's saved progress: JSON values kept in this browser only, namespaced
+ * to the game. Never throws; if the browser blocks storage, values last only
+ * until the page is closed.
+ */
+export interface GameStorage {
+  /** The saved value, or `undefined` if there is none. Validate it before use. */
+  get(key: string): unknown;
+  set(key: string, value: JsonValue): void;
+  remove(key: string): void;
+  /** Removes every value this game saved. */
+  clear(): void;
+}
+
+/**
+ * Describes the shape of a game's saved data. Bump `version` when it changes.
+ * On a mismatch the platform calls `migrate` with everything saved under the
+ * old version (`fromVersion` is 0 for data saved with no version); return the
+ * new values, or `undefined` to discard them. Without `migrate`, old data is
+ * discarded.
+ */
+export interface StorageSchema {
+  readonly version: number;
+  migrate?(
+    saved: Readonly<Record<string, unknown>>,
+    fromVersion: number,
+  ): Readonly<Record<string, JsonValue>> | undefined;
+}
+
+export type SwipeDirection = 'up' | 'down' | 'left' | 'right';
+
+export type PointerKind = 'mouse' | 'touch' | 'pen';
+
+/** Where a pointer is, relative to the element being listened on. */
+export interface PointerPoint {
+  readonly x: number;
+  readonly y: number;
+  /** Games should treat every kind the same. */
+  readonly kind: PointerKind;
+}
+
+export interface PointerHandlers {
+  down?(point: PointerPoint): void;
+  move?(point: PointerPoint): void;
+  up?(point: PointerPoint): void;
+}
+
+/**
+ * Optional input helpers so every game handles touch, keyboard and mouse the
+ * same way. Each method returns a function that removes its listeners; the
+ * platform also removes them all when the game unmounts.
+ */
+export interface InputKit {
+  /**
+   * Calls `handler` with the direction of each swipe (touch or mouse drag) on
+   * `target`. Moves shorter than `minDistance` px (default 30) are ignored.
+   */
+  onSwipe(
+    target: HTMLElement,
+    handler: (direction: SwipeDirection) => void,
+    options?: { readonly minDistance?: number },
+  ): () => void;
+  /**
+   * Maps keys (`KeyboardEvent.key`, letters case-insensitive, `' '` for
+   * Space) to game actions. Mapped keys don't scroll the page. Keys the play
+   * page's own controls need (typing, Space/Enter on its buttons, anything in
+   * an open panel) are not passed to the game.
+   */
+  onKeys<Action extends string>(
+    keyMap: Readonly<Record<string, Action>>,
+    handler: (action: Action, event: KeyboardEvent) => void,
+  ): () => void;
+  /**
+   * Mouse, touch and pen presses on `target`, all reported the same way. A
+   * press the browser cancels is reported as `up`.
+   */
+  onPointer(target: HTMLElement, handlers: PointerHandlers): () => void;
+}
+
+/** Services the platform hands a game when it mounts. */
 export interface GameContext {
   readonly gameId: string;
+  readonly storage: GameStorage;
+  readonly input: InputKit;
 }
 
 /** A running game. The play page calls these; pause/resume are optional. */
@@ -45,6 +135,8 @@ export interface GameInstance {
 /** What a game's lazily loaded module exports. */
 export interface GameModule {
   mount(container: HTMLElement, ctx: GameContext): GameInstance;
+  /** The saved-data version; defaults to `{ version: 1 }`. */
+  readonly storage?: StorageSchema;
 }
 
 /**

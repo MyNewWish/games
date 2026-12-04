@@ -22,6 +22,7 @@
   --app-pressed: #ededea;
   --app-track: rgb(24 24 27 / 0.1);
   --app-scrim: rgb(24 24 27 / 0.4);
+  --app-shadow: rgb(24 24 27 / 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +40,7 @@
     --app-pressed: #25262c;
     --app-track: rgb(255 255 255 / 0.12);
     --app-scrim: rgb(0 0 0 / 0.6);
+    --app-shadow: rgb(0 0 0 / 0.5);
   }
 }
 
@@ -56,6 +58,7 @@
   --color-pressed: var(--app-pressed);
   --color-track: var(--app-track);
   --color-scrim: var(--app-scrim);
+  --color-shadow: var(--app-shadow);
 
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
@@ -68,4 +71,11 @@ body {
 :focus-visible {
   outline: 2px solid var(--app-accent);
   outline-offset: 2px;
+}
+
+/* Set by the play page: no page scroll, overscroll or pull-to-refresh while playing. */
+html.play-lock,
+html.play-lock body {
+  overflow: hidden;
+  overscroll-behavior: none;
 }

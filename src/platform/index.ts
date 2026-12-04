@@ -1,7 +1,7 @@
 /**
  * Public API of the game platform. Games may import only from this module
- * (enforced by the `local/game-boundaries` lint rule). Storage and the input
- * kit are added here by later tickets.
+ * (enforced by the `local/game-boundaries` lint rule). The store runs games
+ * through `./host` instead.
  */
 export type {
   GameContext,
@@ -12,5 +12,13 @@ export type {
   GameModule,
   GameOrientation,
   GamePreview,
+  GameStorage,
+  InputKit,
+  JsonValue,
+  PointerHandlers,
+  PointerKind,
+  PointerPoint,
+  StorageSchema,
+  SwipeDirection,
 } from './game-contract';
 export { gameOrientations } from './game-contract';
