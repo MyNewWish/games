@@ -74,7 +74,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['eslint/**/*.js', '*.config.{js,ts}'],
+    files: ['eslint/**/*.js', 'scripts/**/*.ts', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
   {

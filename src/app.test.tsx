@@ -128,7 +128,9 @@ describe('play page', () => {
     const game = fakeGame('sit-cat', 'Sit Cat');
     render(<App games={[game.manifest]} />);
 
-    await user.click(screen.getByRole('link', { name: /Sit Cat/ }));
+    await user.click(
+      screen.getAllByRole('link', { name: /Sit Cat/ })[0] as HTMLElement,
+    );
 
     expect(window.location.pathname).toBe('/games/sit-cat/');
     expect(
@@ -171,7 +173,9 @@ describe('play page', () => {
     const user = userEvent.setup();
     const game = fakeGame('sit-cat', 'Sit Cat');
     render(<App games={[game.manifest]} />);
-    await user.click(screen.getByRole('link', { name: /Sit Cat/ }));
+    await user.click(
+      screen.getAllByRole('link', { name: /Sit Cat/ })[0] as HTMLElement,
+    );
     await screen.findByText('Sit Cat is running');
 
     act(() => {
