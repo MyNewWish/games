@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store UX design — standalone preview</title>
+    <!--
+  Standalone copy of the approved store UX design (issue #2), so it can be viewed
+  without Claude Design. Open this file in a browser. Query params pick a screen:
+    ?screen=store&phone=1&dark=1&variant=default|empty|noResults
+    ?screen=play&phone=1&dark=1&overlay=none|credits|reset|rotate
+  No params shows every screen. Google Fonts is the only network request.
+-->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      .gallery {
+        padding: 32px;
+        font-family: Inter, system-ui, sans-serif;
+        background: #e9e9e6;
+        color: #18181b;
+      }
+      .gallery h1 {
+        font-family: 'Space Grotesk', sans-serif;
+        margin: 0 0 8px;
+      }
+      .gallery h2 {
+        font-family: 'Space Grotesk', sans-serif;
+        margin: 32px 0 12px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .frame a {
+        color: #2f5bea;
+        font-size: 14px;
+      }
+      .clip {
+        overflow: hidden;
+        border-radius: 8px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+        background: #fff;
+      }
+      .clip iframe {
+        border: 0;
+        transform-origin: 0 0;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const CAT = (size, animated) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g>${animated ? '<animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0;0 0" keyTimes="0;0.2;0.4;1" dur="2s" repeatCount="indefinite"/>' : ''}<path d="M20 30 18 15l9 7q5-2 10 0l9-7-2 15"/><path d="M20 30q-2 11 12 12 14-1 12-12"/><path d="M25 41q-9 9-3 17h20q6-8-3-17"/><circle cx="27" cy="31" r="1.2" fill="currentColor"/><circle cx="37" cy="31" r="1.2" fill="currentColor"/><path d="M29 36q3 3 6 0"/></g><path d="M42 57q11-1 8-12">${animated ? '<animateTransform attributeName="transform" type="rotate" values="0 42 57;-10 42 57;0 42 57" dur="1s" repeatCount="indefinite"/>' : ''}</path></svg>`;
+
+      const BOARD_2048 = (
+        size,
+      ) => `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="14" text-anchor="middle">
+<rect width="100" height="100" rx="10" fill="currentColor" opacity="0.12"/>
+<g fill="currentColor" opacity="0.1">${[6, 37, 68].flatMap((y) => [6, 37, 68].map((x) => `<rect x="${x}" y="${y}" width="26" height="26" rx="5"/>`)).join('')}</g>
+<g><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.4;0.41;1" dur="2.4s" repeatCount="indefinite"/><rect x="68" y="37" width="26" height="26" rx="5" fill="#FFFFFF"/><text x="81" y="55" fill="#18181B">2</text></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;62 0;62 0;0 0" keyTimes="0;0.4;0.99;1" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;0.4;0.41;0.99;1" dur="2.4s" repeatCount="indefinite"/><rect x="6" y="37" width="26" height="26" rx="5" fill="#FFFFFF"/><text x="19" y="55" fill="#18181B">2</text></g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.4;0.41;0.97;1" dur="2.4s" repeatCount="indefinite"/><rect x="68" y="37" width="26" height="26" rx="5" fill="#2F5BEA"/><text x="81" y="55" fill="#FFFFFF">4</text></g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.6;0.66;0.97;1" dur="2.4s" repeatCount="indefinite"/><rect x="6" y="68" width="26" height="26" rx="5" fill="#FFFFFF"/><text x="19" y="86" fill="#18181B">2</text></g>
+</svg>`;
+
+      const GLYPH = (size, glyph) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><g><animateTransform attributeName="transform" type="translate" values="0 3;0 -3;0 3" dur="3s" repeatCount="indefinite"/><text x="50" y="62" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="36" fill="currentColor">${glyph}</text></g></svg>`;
+
+      const SEARCH_ICON =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+      const PAD_ICON = (s) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3"/></svg>`;
+
+      const CATALOG = [
+        {
+          id: 'sit-cat',
+          title: 'Sit Cat',
+          desc: 'Pet a sitting cat and see what it does next.',
+          tags: ['Casual', 'Relaxing'],
+          glyph: 'Cat',
+          lt: '#F3E4CC',
+          dk: '#3B2F1F',
+        },
+        {
+          id: '2048',
+          title: '2048',
+          desc: 'Slide numbered tiles and merge them to reach 2048.',
+          tags: ['Puzzle', 'Numbers'],
+          glyph: '2048',
+          lt: '#E5E0F6',
+          dk: '#2C2742',
+        },
+        {
+          id: 'minesweeper',
+          title: 'Minesweeper',
+          desc: 'Clear the field without setting off a mine.',
+          tags: ['Puzzle', 'Logic'],
+          glyph: 'Ms',
+          lt: '#DCEBE1',
+          dk: '#1F3227',
+        },
+        {
+          id: 'snake',
+          title: 'Snake',
+          desc: 'Eat, grow longer, and never bite your own tail.',
+          tags: ['Arcade'],
+          glyph: 'Sn',
+          lt: '#DFEAF6',
+          dk: '#1D2B39',
+        },
+        {
+          id: 'sudoku',
+          title: 'Sudoku',
+          desc: 'Fill the grid so every row, column and box holds 1 to 9.',
+          tags: ['Puzzle', 'Numbers', 'Logic'],
+          glyph: 'Su',
+          lt: '#F5E1E0',
+          dk: '#3B2325',
+        },
+        {
+          id: 'solitaire',
+          title: 'Solitaire',
+          desc: 'Build the four foundations from ace to king.',
+          tags: ['Cards', 'Relaxing'],
+          glyph: 'So',
+          lt: '#E2EFEA',
+          dk: '#1E3330',
+        },
+        {
+          id: 'breakout',
+          title: 'Breakout',
+          desc: 'Bounce the ball and clear every brick.',
+          tags: ['Arcade'],
+          glyph: 'Br',
+          lt: '#F4EAD6',
+          dk: '#38301E',
+        },
+        {
+          id: 'memory',
+          title: 'Memory Match',
+          desc: 'Flip cards two at a time and find every pair.',
+          tags: ['Casual', 'Cards'],
+          glyph: 'Mm',
+          lt: '#E9E3F0',
+          dk: '#2E2838',
+        },
+      ];
+      const TAGS = [
+        'All',
+        'Puzzle',
+        'Arcade',
+        'Casual',
+        'Cards',
+        'Logic',
+        'Numbers',
+        'Relaxing',
+      ];
+
+      const THEME = {
+        light: {
+          bg: '#F6F6F4',
+          surface: '#FFFFFF',
+          border: '#E3E3DF',
+          text: '#18181B',
+          muted: '#5C5C64',
+          chip: '#FFFFFF',
+          accent: '#2F5BEA',
+          onAccent: '#FFFFFF',
+          track: 'rgba(24,24,27,0.10)',
+          stage: '#FBF6EE',
+          catGlow: '#F3E4CC',
+          danger: '#B42318',
+          onDanger: '#FFFFFF',
+          scrim: 'rgba(24,24,27,0.4)',
+          shadow: 'rgba(24,24,27,0.16)',
+          pressed: '#EDEDEA',
+        },
+        dark: {
+          bg: '#0E0F11',
+          surface: '#18191D',
+          border: '#2B2C32',
+          text: '#F3F3F4',
+          muted: '#A3A3AD',
+          chip: '#202126',
+          accent: '#8EA6FF',
+          onAccent: '#0E0F11',
+          track: 'rgba(255,255,255,0.12)',
+          stage: '#16130E',
+          catGlow: '#2A2419',
+          danger: '#FF8B7E',
+          onDanger: '#1A0B09',
+          scrim: 'rgba(0,0,0,0.6)',
+          shadow: 'rgba(0,0,0,0.5)',
+          pressed: '#25262C',
+        },
+      };
+
+      const params = new URLSearchParams(location.search);
+      const opts = {
+        screen: params.get('screen'),
+        dark: params.get('dark') === '1',
+        phone: params.get('phone') === '1',
+        variant: params.get('variant') || 'default',
+        overlay: params.get('overlay') || 'none',
+      };
+      const state = {
+        q: opts.variant === 'noResults' ? 'chess' : '',
+        tag: 'All',
+        overlay: opts.overlay,
+      };
+      const H = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+
+      function storePage() {
+        const { dark, phone, variant } = opts;
+        const t = dark ? THEME.dark : THEME.light;
+        const pad = phone ? 16 : 48;
+        const all = variant === 'empty' ? [] : CATALOG;
+        const needle = state.q.trim().toLowerCase();
+        const games = all.filter(
+          (g) =>
+            (state.tag === 'All' || g.tags.includes(state.tag)) &&
+            (!needle ||
+              `${g.title} ${g.desc} ${g.tags.join(' ')}`
+                .toLowerCase()
+                .includes(needle)),
+        );
+        const search = (h) =>
+          `<label style="display:flex;align-items:center;gap:10px;${phone ? '' : 'width:360px;'}height:${h}px;padding:0 14px;border:1px solid ${t.border};border-radius:12px;background:${phone ? t.surface : t.bg};color:${t.muted}">${SEARCH_ICON}<input id="q" type="search" aria-label="Search games" placeholder="Search games" value="${H(state.q)}" style="flex:1;min-width:0;border:0;outline:none;background:transparent;color:${t.text};font:inherit;${phone ? 'font-size:16px' : ''}"></label>`;
+        const card = (g, i) => {
+          const preview =
+            g.id === 'sit-cat'
+              ? CAT(phone ? 64 : 96, true)
+              : g.id === '2048'
+                ? BOARD_2048(phone ? 84 : 128)
+                : GLYPH(phone ? 84 : 128, g.glyph);
+          return `<a href="?screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;flex-direction:column;overflow:hidden;border:1px solid ${t.border};border-radius:16px;background:${t.surface};color:${t.text};text-decoration:none">
+      <span role="img" aria-label="${H(g.title)} gameplay preview" style="position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;background:${dark ? g.dk : g.lt}">${preview}
+        <span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:3px;background:${t.track}"><svg width="100%" height="3" style="display:block"><rect height="3" fill="${t.text}" opacity="0.55"><animate attributeName="width" values="0%;100%" dur="${4 + (i % 3)}s" repeatCount="indefinite"/></rect></svg></span></span>
+      <span style="display:flex;flex-direction:column;gap:4px;padding:${phone ? 12 : 16}px">
+        <span style="font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px">${H(g.title)}</span>
+        <span style="color:${t.muted};font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${H(g.desc)}</span>
+        <span style="margin-top:4px;font-size:12px;font-weight:500;color:${t.muted};text-transform:uppercase;letter-spacing:0.04em">${H(g.tags.join(' · '))}</span>
+      </span></a>`;
+        };
+        const recent = CATALOG.slice(0, 2)
+          .map(
+            (g, i) =>
+              `<a href="?screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:220px;padding:10px 16px 10px 10px;border:1px solid ${t.border};border-radius:14px;background:${t.surface};color:${t.text};text-decoration:none"><span style="display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;background:${dark ? g.dk : g.lt};font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px">${g.glyph}</span><span style="display:flex;flex-direction:column"><span style="font-weight:600">${g.title}</span><span style="font-size:13px;color:${t.muted}">${i === 0 ? 'Played today' : 'Played yesterday'}</span></span></a>`,
+          )
+          .join('');
+        const chips = TAGS.map((name) => {
+          const on = name === state.tag;
+          return `<button type="button" data-tag="${name}" aria-pressed="${on}" style="flex:0 0 auto;height:36px;padding:0 14px;border:1px solid ${on ? t.text : t.border};border-radius:999px;background:${on ? t.text : t.chip};color:${on ? t.bg : t.text};font:inherit;font-size:14px;font-weight:500;cursor:pointer">${name}</button>`;
+        }).join('');
+        const panel = (icon, title, body, button) =>
+          `<div role="status" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 24px;border:1px dashed ${t.border};border-radius:16px;text-align:center">${icon}<p style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:20px">${title}</p><p style="margin:0;color:${t.muted}">${body}</p>${button || ''}</div>`;
+        return `<div style="width:${phone ? 390 : 1280}px;min-height:100vh;background:${t.bg};color:${t.text};font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;padding:0 ${pad}px;border-bottom:1px solid ${t.border};background:${t.surface}">
+      <a href="?" style="display:flex;align-items:center;gap:10px;color:${t.text};text-decoration:none;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px"><span style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:${t.accent};color:${t.onAccent}">${PAD_ICON(18)}</span>mynewwish games</a>
+      ${phone ? '' : search(44)}
+    </header>
+    <main style="display:flex;flex-direction:column;gap:${phone ? 20 : 28}px;padding:${phone ? 20 : 40}px ${pad}px 48px">
+      <div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:${phone ? 32 : 44}px;line-height:1.1;letter-spacing:-0.02em">Games</h1><p style="margin:0;color:${t.muted}">Free single-player games. No ads, no sign-up — your progress stays on this device.</p></div>
+      ${phone ? search(48) : ''}
+      ${variant === 'empty' ? '' : `<section style="display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:18px">Recently played</h2><div style="display:flex;gap:12px;overflow-x:auto">${recent}</div></section>`}
+      ${variant === 'empty' ? '' : `<div role="group" aria-label="Filter by tag" style="display:flex;gap:8px;flex-wrap:${phone ? 'nowrap' : 'wrap'};overflow-x:auto;${phone ? 'margin:0 -16px;padding:0 16px' : ''}">${chips}</div>`}
+      ${games.length ? `<section aria-label="All games" style="display:grid;grid-template-columns:repeat(${phone ? 2 : 4},minmax(0,1fr));gap:${phone ? 12 : 20}px">${games.map(card).join('')}</section>` : ''}
+      ${variant !== 'empty' && !games.length ? panel(`<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="${t.muted}" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg>`, 'No games found', 'Try another word or tag.', `<button id="clear" type="button" style="height:44px;padding:0 20px;border:0;border-radius:12px;background:${t.accent};color:${t.onAccent};font:inherit;font-weight:600;cursor:pointer">Clear filters</button>`) : ''}
+      ${variant === 'empty' ? panel(`<span style="color:${t.muted}">${PAD_ICON(44)}</span>`, 'No games yet. Check back soon!', 'New games are added here as they are ready.') : ''}
+    </main></div>`;
+      }
+
+      function playPage() {
+        const { dark, phone } = opts;
+        const t = dark ? THEME.dark : THEME.light;
+        const overlay = state.overlay;
+        const barH = phone ? 52 : 60;
+        const title = overlay === 'rotate' ? 'Breakout' : 'Sit Cat';
+        const icon = {
+          Restart: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+          About: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+          Fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+        };
+        const actions = ['Restart', 'About', 'Fullscreen']
+          .map((label) => {
+            const on = label === 'About' && overlay === 'credits';
+            return `<button type="button" data-action="${label}" aria-label="${label}" aria-pressed="${on}" style="display:flex;align-items:center;gap:8px;height:44px;min-width:44px;justify-content:center;padding:0 ${phone ? 0 : 12}px;border:1px solid ${phone ? 'transparent' : on ? t.text : t.border};border-radius:10px;background:${on ? t.pressed : 'transparent'};color:${t.text};font:inherit;font-size:14px;font-weight:500;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[label]}</svg>${phone ? '' : `<span>${label}</span>`}</button>`;
+          })
+          .join('');
+        const h3 = (s) =>
+          `<h3 style="margin:0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:${t.muted}">${s}</h3>`;
+        const dl = (rows) =>
+          `<dl style="margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);row-gap:8px;column-gap:12px">${rows.map(([k, v]) => `<dt style="font-weight:600">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl>`;
+        const credits = `<aside role="dialog" aria-labelledby="about-h" style="position:absolute;${phone ? 'left:0;right:0;bottom:0;max-height:78%' : `right:16px;top:${barH + 16}px;bottom:16px;width:380px`};display:flex;flex-direction:column;gap:20px;padding:20px 24px 28px;overflow-y:auto;background:${t.surface};border:1px solid ${t.border};border-radius:${phone ? '20px 20px 0 0' : '16px'};box-shadow:0 12px 40px ${t.shadow}">
+    ${phone ? `<span aria-hidden="true" style="align-self:center;width:40px;height:4px;border-radius:2px;background:${t.border}"></span>` : ''}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="about-h" style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:20px">About ${title}</h2><button type="button" data-close aria-label="Close" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:${t.text};cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p style="margin:0;color:${t.muted}">Pet a sitting cat and see what it does next: smile, jump, jog, stretch or purr.</p>
+    <section style="display:flex;flex-direction:column;gap:10px">${h3('How to play')}${dl(
+      [
+        ['Touch', 'Tap the cat.'],
+        ['Keyboard', 'Space or Enter pets the cat.'],
+        ['Mouse', 'Click the cat.'],
+      ],
+    )}</section>
+    <section style="display:flex;flex-direction:column;gap:10px">${h3('Credits')}${dl(
+      [
+        ['Author', 'MyNewWish'],
+        [
+          'Source',
+          `<a href="https://github.com/MyNewWish/games" style="color:${t.accent}">github.com/MyNewWish/games</a>`,
+        ],
+        ['License', '[Repository license]'],
+      ],
+    )}</section>
+    <section style="display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid ${t.border}">${h3('Saved progress')}<p style="margin:0;color:${t.muted};font-size:14px">Saved in this browser on this device only.</p><button type="button" data-reset style="align-self:flex-start;height:44px;padding:0 16px;border:1px solid ${t.danger};border-radius:10px;background:transparent;color:${t.danger};font:inherit;font-weight:600;cursor:pointer">Reset progress</button></section>
+  </aside>`;
+        const reset = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:${t.scrim}"><div role="alertdialog" aria-modal="true" aria-labelledby="reset-h" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:400px;padding:24px;border-radius:16px;background:${t.surface};border:1px solid ${t.border};box-shadow:0 12px 40px ${t.shadow}"><h2 id="reset-h" style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:20px">Reset ${title} progress?</h2><p style="margin:0;color:${t.muted}">This clears your saved progress for ${title} on this device. It can't be undone.</p><div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" data-close style="flex:1 1 120px;height:44px;border:1px solid ${t.border};border-radius:10px;background:transparent;color:${t.text};font:inherit;font-weight:600;cursor:pointer">Cancel</button><button type="button" data-close style="flex:1 1 120px;height:44px;border:0;border-radius:10px;background:${t.danger};color:${t.onDanger};font:inherit;font-weight:600;cursor:pointer">Reset progress</button></div></div></div>`;
+        const rotate = `<div role="status" style="position:absolute;left:0;right:0;top:${barH}px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center;background:${t.bg}"><svg width="72" height="72" viewBox="0 0 48 48" fill="none" stroke="${t.text}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="15" y="6" width="18" height="30" rx="3"/><path d="M22 31h4"/><path d="M38 22a14 14 0 0 1-6 14"/><path d="M32 32v4h4"/></svg><p style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:22px">Rotate your phone</p><p style="margin:0;color:${t.muted};max-width:280px">${title} plays best in landscape.</p><button type="button" data-close style="margin-top:8px;height:44px;padding:0 20px;border:1px solid ${t.border};border-radius:10px;background:transparent;color:${t.text};font:inherit;font-weight:600;cursor:pointer">Play anyway</button></div>`;
+        return `<div style="position:relative;width:${phone ? 390 : 1280}px;height:${phone ? 844 : 800}px;overflow:hidden;display:flex;flex-direction:column;background:${t.bg};color:${t.text};font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5">
+    <header style="display:flex;align-items:center;gap:8px;height:${barH}px;flex:0 0 auto;padding:0 ${phone ? 4 : 16}px;border-bottom:1px solid ${t.border};background:${t.surface}">
+      <a href="?screen=store${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" aria-label="Back to games" style="display:flex;align-items:center;gap:6px;height:44px;min-width:44px;justify-content:center;padding:0 ${phone ? 0 : 12}px;border-radius:10px;color:${t.text};text-decoration:none;font-weight:500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>${phone ? '' : '<span>Games</span>'}</a>
+      <h1 style="flex:1;min-width:0;margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:${phone ? 17 : 18}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</h1>${actions}
+    </header>
+    <main aria-label="Game" style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:${t.stage}">
+      <button type="button" aria-label="Pet the cat" style="display:flex;align-items:center;justify-content:center;width:${phone ? 220 : 320}px;height:${phone ? 220 : 320}px;border:0;border-radius:50%;background:${t.catGlow};color:${t.text};cursor:pointer">${CAT(phone ? 150 : 220, false)}</button>
+      <p style="margin:0;color:${t.muted};font-size:14px">Tap, click or press Space to pet the cat · Pets: 12</p>
+      <span style="position:absolute;left:16px;bottom:12px;font-size:12px;color:${t.muted};letter-spacing:0.04em;text-transform:uppercase">Game area — drawn by the game</span>
+    </main>
+    ${overlay === 'credits' && phone ? `<div data-close aria-hidden="true" style="position:absolute;inset:0;background:${t.scrim}"></div>` : ''}
+    ${overlay === 'credits' ? credits : ''}${overlay === 'reset' ? reset : ''}${overlay === 'rotate' ? rotate : ''}
+  </div>`;
+      }
+
+      const SCREENS = [
+        [
+          'Store home',
+          [
+            ['store-desktop-light', 'Desktop, light', '?screen=store'],
+            ['store-desktop-dark', 'Desktop, dark', '?screen=store&dark=1'],
+            ['store-phone-light', 'Phone, light', '?screen=store&phone=1'],
+            ['store-phone-dark', 'Phone, dark', '?screen=store&phone=1&dark=1'],
+          ],
+        ],
+        [
+          'Store states',
+          [
+            [
+              'store-empty-phone-light',
+              'Empty store, phone',
+              '?screen=store&phone=1&variant=empty',
+            ],
+            [
+              'store-no-results-desktop-dark',
+              'No results, desktop, dark',
+              '?screen=store&dark=1&variant=noResults',
+            ],
+          ],
+        ],
+        [
+          'Play page',
+          [
+            [
+              'play-desktop-light-credits',
+              'Desktop, light, credits open',
+              '?screen=play&overlay=credits',
+            ],
+            ['play-desktop-dark', 'Desktop, dark', '?screen=play&dark=1'],
+            [
+              'play-phone-light',
+              'Phone, light (icon bar)',
+              '?screen=play&phone=1',
+            ],
+            [
+              'play-phone-dark-credits',
+              'Phone, dark, credits sheet',
+              '?screen=play&phone=1&dark=1&overlay=credits',
+            ],
+          ],
+        ],
+        [
+          'Play page states',
+          [
+            [
+              'play-reset-phone-light',
+              'Reset confirmation, phone',
+              '?screen=play&phone=1&overlay=reset',
+            ],
+            [
+              'play-rotate-phone-dark',
+              'Rotate hint, phone, dark',
+              '?screen=play&phone=1&dark=1&overlay=rotate',
+            ],
+            [
+              'play-reset-desktop-dark',
+              'Reset confirmation, desktop, dark',
+              '?screen=play&dark=1&overlay=reset',
+            ],
+          ],
+        ],
+      ];
+
+      function gallery() {
+        return `<div class="gallery"><h1>Store UX design</h1><p>Standalone copy of the approved design (issue #2). Click a title to open a screen on its own; store search, tag chips and play-page buttons work.</p>${SCREENS.map(
+          ([section, items]) =>
+            `<h2>${section}</h2><div class="row">${items
+              .map(([, label, q]) => {
+                const phone = q.includes('phone=1');
+                const w = phone ? 390 : 1280;
+                const h = q.includes('screen=store')
+                  ? phone
+                    ? 1640
+                    : 1180
+                  : phone
+                    ? 844
+                    : 800;
+                const s = phone ? 0.5 : 0.35;
+                return `<div class="frame"><a href="${q}">${label}</a><div class="clip" style="width:${w * s}px;height:${h * s}px"><iframe src="${q}" width="${w}" height="${h}" style="transform:scale(${s})" loading="lazy" title="${label}"></iframe></div></div>`;
+              })
+              .join('')}</div>`,
+        ).join('')}</div>`;
+      }
+
+      function render() {
+        const app = document.getElementById('app');
+        const focused =
+          document.activeElement && document.activeElement.id === 'q';
+        app.innerHTML =
+          opts.screen === 'store'
+            ? storePage()
+            : opts.screen === 'play'
+              ? playPage()
+              : gallery();
+        if (focused) {
+          const q = document.getElementById('q');
+          q.focus();
+          q.setSelectionRange(q.value.length, q.value.length);
+        }
+      }
+
+      document.addEventListener('input', (e) => {
+        if (e.target.id === 'q') {
+          state.q = e.target.value;
+          render();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest(
+          '[data-tag],[data-action],[data-close],[data-reset],#clear',
+        );
+        if (!el) return;
+        if (el.dataset.tag) state.tag = el.dataset.tag;
+        else if (el.id === 'clear') {
+          state.q = '';
+          state.tag = 'All';
+        } else if (el.dataset.action === 'About')
+          state.overlay = state.overlay === 'credits' ? 'none' : 'credits';
+        else if (el.dataset.action === 'Restart') state.overlay = 'none';
+        else if (el.hasAttribute('data-reset')) state.overlay = 'reset';
+        else if (el.hasAttribute('data-close')) state.overlay = 'none';
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>

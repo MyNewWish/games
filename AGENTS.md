@@ -12,6 +12,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 - `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
 - `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
 - `.claude/skills/` — project skills (`port-game` arrives with its ticket).
+- `docs/design/store-ux/` — approved store/play-page UX: screenshots, standalone `preview.html`, `tokens.json` (Tailwind theme source). Build UI to match it.
 - Product spec: GitHub issue #1; work is tracked as its sub-issues.
 
 ## Commands
