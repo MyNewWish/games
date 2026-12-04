@@ -1,0 +1,76 @@
+# AGENTS.md
+
+Static, backend-less game platform published to GitHub Pages and served at mynewwish.com/games.
+React + strict TypeScript + Tailwind v4, built with Vite under the base path `/games/`.
+Single-player only. No ads, no trackers, no accounts, no third-party requests.
+
+## Repo map
+
+- `src/store/` — the store UI (game list, search, play page).
+- `src/platform/` — the platform used by games. `src/platform/index.ts` is its **only** public entry point.
+- `src/games/<id>/` — one folder per game: manifest, rules, renderer, tests, LICENSE (for ports).
+- `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
+- `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
+- `.claude/skills/` — project skills (`port-game` arrives with its ticket).
+- Product spec: GitHub issue #1; work is tracked as its sub-issues.
+
+## Commands
+
+| Task              | Command                  |
+| ----------------- | ------------------------ |
+| Dev server        | `pnpm dev`               |
+| Unit tests        | `pnpm test`              |
+| One test file     | `pnpm vitest run <path>` |
+| Lint + formatting | `pnpm lint`              |
+| Auto-format       | `pnpm format`            |
+| Typecheck         | `pnpm typecheck`         |
+| Production build  | `pnpm build`             |
+
+Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
+
+## Definition of done
+
+`pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` all pass. CI runs the same on every PR and every push.
+
+## Code style
+
+- Strict TypeScript, including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any`.
+- Named exports only (tool config files are the exception).
+- Kebab-case file names (`store-page.tsx`, `store-page.test.tsx`); lint checks JS/TS files.
+- Prettier formats everything (defaults + single quotes). Don't hand-format.
+- User-facing store text goes in `src/strings.ts`, not inline. Exception: `index.html` title and meta tags.
+
+## Game rules
+
+- A game imports only its own files, `src/platform` (the public entry), or npm packages.
+  Enforced by the `local/game-boundaries` lint rule.
+- Games never touch `localStorage`, `sessionStorage` or `indexedDB` directly (lint-enforced); use the platform's game storage.
+- No network requests to other origins: no CDNs, external fonts, analytics or ads. Self-host assets. (Not lint-enforced; reviewers check.)
+- Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.
+- Each game has a manifest with credit (author, source URL, license). The game registry must reject manifests with missing fields (arrives with the registry ticket).
+- Keep pure game rules separate from rendering so the rules can be unit-tested.
+
+## Porting games (licensing)
+
+- Only port permissively licensed sources (MIT, Apache-2.0, BSD, zlib, …).
+- GPL: stop and ask the maintainer. No license: refuse.
+- Keep the original LICENSE file in the game folder and credit the original author.
+- Don't ship assets whose license is unclear; make our own.
+- Remove ads, trackers and backend-only features (leaderboards, multiplayer).
+
+## Tests
+
+- Vitest + React Testing Library (jsdom). Tests sit next to the code as `*.test.ts(x)`.
+- Test behaviour through public seams only:
+  - **Store**: render the whole app with a fake game registry and in-memory storage; act like a user.
+  - **Games**: test the game's rules module through its public functions; inject randomness.
+- No snapshot tests. No tests of private helpers, internal state or CSS classes. No coverage threshold (for now).
+- Import `describe`/`it`/`expect` from `vitest` explicitly; test globals are off.
+- Expected values come from worked examples or the spec, never recomputed the way the code does.
+
+## Git
+
+- Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:`.
+- Work on a branch and open a PR into `main`; CI must pass. Commit directly to `main` only when the maintainer says so.
+- `main` deploys to GitHub Pages automatically.
+- Manual repo settings (maintainer): Pages source = "GitHub Actions"; branch protection on `main` requiring CI.
