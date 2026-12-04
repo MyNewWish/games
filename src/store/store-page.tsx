@@ -3,7 +3,6 @@ import type { GameManifest } from '../platform';
 import type { SafeStorage } from '../platform/host';
 import { strings } from '../strings';
 import { AppLink } from './app-link';
-import { useFillerCardCount, wantsFiller } from './filler-inventory';
 import { filterGames, tagsByUse } from './game-filter';
 import { GamePreview } from './game-preview';
 import { PadIcon } from './icons';
@@ -26,12 +25,6 @@ export function StorePage({
   const searchRef = useRef<HTMLInputElement>(null);
   const searchInHeader = useMediaQuery('(min-width: 640px)');
   const shown = filterGames(games, query, tag);
-  const fillerCount = useFillerCardCount();
-  const unfiltered = query.trim() === '' && tag === undefined;
-  const cards =
-    unfiltered && wantsFiller(games)
-      ? Array.from({ length: fillerCount }, () => shown).flat()
-      : shown;
 
   const clearFilters = () => {
     setQuery('');
@@ -76,8 +69,8 @@ export function StorePage({
                 aria-label={strings.allGamesLabel}
                 className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
               >
-                {cards.map((game, index) => (
-                  <GameCard key={`${game.id}-${String(index)}`} game={game} />
+                {shown.map((game) => (
+                  <GameCard key={game.id} game={game} />
                 ))}
               </section>
             ) : (
