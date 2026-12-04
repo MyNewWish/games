@@ -1,13 +1,49 @@
+import { useRef, useState } from 'react';
 import type { GameManifest } from '../platform';
+import type { SafeStorage } from '../platform/host';
 import { strings } from '../strings';
 import { AppLink } from './app-link';
+import { filterGames, tagsByUse } from './game-filter';
 import { GamePreview } from './game-preview';
+import { PadIcon } from './icons';
+import { RecentRow } from './recent-row';
+import { recentlyPlayed } from './recently-played';
 import { SiteHeader } from './site-header';
+import { NoResults, SearchBox, TagChips } from './store-filters';
+import { useMediaQuery } from './use-media-query';
 
-export function StorePage({ games }: { games: readonly GameManifest[] }) {
+export function StorePage({
+  games,
+  storage,
+}: {
+  games: readonly GameManifest[];
+  storage: SafeStorage;
+}) {
+  const [recent] = useState(() => recentlyPlayed(storage, games));
+  const [query, setQuery] = useState('');
+  const [tag, setTag] = useState<string | undefined>(undefined);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchInHeader = useMediaQuery('(min-width: 640px)');
+  const shown = filterGames(games, query, tag);
+
+  const clearFilters = () => {
+    setQuery('');
+    setTag(undefined);
+    searchRef.current?.focus();
+  };
+
+  const search = (
+    <SearchBox
+      value={query}
+      onChange={setQuery}
+      inHeader={searchInHeader}
+      inputRef={searchRef}
+    />
+  );
+
   return (
     <>
-      <SiteHeader />
+      <SiteHeader>{searchInHeader && search}</SiteHeader>
       <main className="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 pt-5 pb-12 sm:gap-7 sm:px-8 sm:pt-10 lg:px-12">
         <div className="flex flex-col gap-1.5">
           <h1 className="font-display text-[32px] leading-[1.1] font-bold tracking-[-0.02em] sm:text-[44px]">
@@ -16,17 +52,31 @@ export function StorePage({ games }: { games: readonly GameManifest[] }) {
           <p className="text-muted">{strings.storeTagline}</p>
         </div>
 
-        {games.length > 0 ? (
-          <section
-            aria-label={strings.allGamesLabel}
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
-          >
-            {games.map((game) => (
-              <GameCard key={game.id} game={game} />
-            ))}
-          </section>
-        ) : (
+        {!searchInHeader && search}
+
+        {games.length === 0 ? (
           <EmptyStore />
+        ) : (
+          <>
+            {recent.length > 0 && <RecentRow plays={recent} />}
+            <TagChips
+              tags={tagsByUse(games)}
+              selected={tag}
+              onSelect={setTag}
+            />
+            {shown.length > 0 ? (
+              <section
+                aria-label={strings.allGamesLabel}
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
+              >
+                {shown.map((game) => (
+                  <GameCard key={game.id} game={game} />
+                ))}
+              </section>
+            ) : (
+              <NoResults onClear={clearFilters} />
+            )}
+          </>
         )}
       </main>
     </>
@@ -63,21 +113,7 @@ function EmptyStore() {
       role="status"
       className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-16 text-center"
     >
-      <svg
-        width="44"
-        height="44"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="text-muted"
-        aria-hidden="true"
-      >
-        <rect x="3" y="7" width="18" height="11" rx="4" />
-        <path d="M8 11v3M6.5 12.5h3" />
-      </svg>
+      <PadIcon size={44} strokeWidth={1.8} className="text-muted" />
       <p className="font-display text-xl font-semibold">{strings.storeEmpty}</p>
       <p className="text-muted">{strings.storeEmptyDetail}</p>
     </div>

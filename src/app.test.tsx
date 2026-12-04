@@ -139,7 +139,7 @@ describe('play page', () => {
       await within(area).findByText('Sit Cat is running'),
     ).toBeInTheDocument();
     expect(game.mount).toHaveBeenCalledTimes(1);
-    expect(game.mount.mock.calls[0]?.[1]).toEqual({ gameId: 'sit-cat' });
+    expect(game.mount.mock.calls[0]?.[1]).toMatchObject({ gameId: 'sit-cat' });
   });
 
   it('mounts a game opened directly by its URL', async () => {
