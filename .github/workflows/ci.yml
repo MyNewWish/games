@@ -1,5 +1,7 @@
 name: CI
 
+# Runs checks on every push and PR. Deploys to GitHub Pages only when a
+# `v*` tag is pushed that points at a commit on `main`.
 on:
   push:
   pull_request:
@@ -17,6 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Ensure the tag points at a commit on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -27,13 +34,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: check
     runs-on: ubuntu-latest
     permissions:

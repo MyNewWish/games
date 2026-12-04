@@ -73,5 +73,6 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 
 - Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:`.
 - Work on a branch and open a PR into `main`; CI must pass. Commit directly to `main` only when the maintainer says so.
-- `main` deploys to GitHub Pages automatically.
-- Manual repo settings (maintainer): Pages source = "GitHub Actions"; branch protection on `main` requiring CI.
+- Merging to `main` does not deploy. To release, tag a commit on `main` and push the tag:
+  `git tag v0.1.0 && git push origin v0.1.0`. CI checks the tag is on `main`, then deploys to GitHub Pages.
+- Manual repo settings (maintainer): Pages source = "GitHub Actions"; `github-pages` environment allows deploys from tags `v*`; branch protection on `main` requiring CI.
