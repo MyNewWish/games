@@ -52,7 +52,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.
 - Each game has a manifest with credit (author, source URL, license). The game registry must reject manifests with missing fields (arrives with the registry ticket).
 - Keep pure game rules separate from rendering so the rules can be unit-tested.
-- Start every CSS class and keyframe name a game defines with its id (`sit-cat-…`); game CSS is global once loaded.
+- Start every CSS class and keyframe name a game defines with its id (`sit-cat-…`); game CSS is global once loaded. A CSS class can't start with a digit, so an id like `2048` gets a `g` in front (`g2048-…`).
 
 ## Porting games (licensing)
 

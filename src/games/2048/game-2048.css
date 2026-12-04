@@ -1,0 +1,314 @@
+/*
+ * 2048. Classes start with `g2048` (a CSS class can't start with a digit), so
+ * nothing leaks into the store. Colours follow the original game's palette.
+ */
+
+.g2048 {
+  --g2048-board: min(100cqw - 32px, 100cqh - 130px, 500px);
+  --g2048-gap: calc(var(--g2048-board) * 0.03);
+  --g2048-cell: calc((var(--g2048-board) - 5 * var(--g2048-gap)) / 4);
+  --g2048-text: #776e65;
+  --g2048-bright: #f9f6f2;
+
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  background: #faf8ef;
+  color: var(--g2048-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.g2048-top {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: var(--g2048-board);
+}
+
+.g2048-score-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+  padding: 4px 16px 6px;
+  border-radius: 6px;
+  background: #bbada0;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.g2048-score-label {
+  color: #eee4da;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.g2048-score-addition {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  font-size: 20px;
+  text-align: center;
+  color: rgb(119 110 101 / 0.9);
+  animation: g2048-score-up 600ms ease-in forwards;
+}
+
+.g2048-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, var(--g2048-cell));
+  gap: var(--g2048-gap);
+  width: var(--g2048-board);
+  height: var(--g2048-board);
+  padding: var(--g2048-gap);
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #bbada0;
+}
+
+.g2048-cell {
+  border-radius: 4px;
+  background: rgb(238 228 218 / 0.35);
+}
+
+.g2048-tiles {
+  position: absolute;
+  inset: var(--g2048-gap);
+}
+
+.g2048-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--g2048-cell);
+  height: var(--g2048-cell);
+  border-radius: 4px;
+  background: #eee4da;
+  font-size: calc(var(--g2048-cell) * 0.5);
+  font-weight: 700;
+  transform: translate(
+    calc(var(--g2048-col) * (var(--g2048-cell) + var(--g2048-gap))),
+    calc(var(--g2048-row) * (var(--g2048-cell) + var(--g2048-gap)))
+  );
+  transition: transform 100ms ease-in-out;
+}
+
+.g2048-tile[data-digits='3'] {
+  font-size: calc(var(--g2048-cell) * 0.4);
+}
+
+.g2048-tile[data-digits='4'] {
+  font-size: calc(var(--g2048-cell) * 0.32);
+}
+
+.g2048-tile[data-digits='5'] {
+  font-size: calc(var(--g2048-cell) * 0.26);
+}
+
+.g2048-tile[data-value='4'] {
+  background: #ede0c8;
+}
+
+.g2048-tile[data-value='8'] {
+  background: #f2b179;
+  color: var(--g2048-bright);
+}
+
+.g2048-tile[data-value='16'] {
+  background: #f59563;
+  color: var(--g2048-bright);
+}
+
+.g2048-tile[data-value='32'] {
+  background: #f67c5f;
+  color: var(--g2048-bright);
+}
+
+.g2048-tile[data-value='64'] {
+  background: #f65e3b;
+  color: var(--g2048-bright);
+}
+
+.g2048-tile[data-value='128'] {
+  background: #edcf72;
+  color: var(--g2048-bright);
+  box-shadow: 0 0 20px 4px rgb(243 215 116 / 0.24);
+}
+
+.g2048-tile[data-value='256'] {
+  background: #edcc61;
+  color: var(--g2048-bright);
+  box-shadow: 0 0 20px 4px rgb(243 215 116 / 0.32);
+}
+
+.g2048-tile[data-value='512'] {
+  background: #edc850;
+  color: var(--g2048-bright);
+  box-shadow: 0 0 20px 6px rgb(243 215 116 / 0.4);
+}
+
+.g2048-tile[data-value='1024'] {
+  background: #edc53f;
+  color: var(--g2048-bright);
+  box-shadow: 0 0 24px 8px rgb(243 215 116 / 0.48);
+}
+
+.g2048-tile[data-value='2048'] {
+  background: #edc22e;
+  color: var(--g2048-bright);
+  box-shadow: 0 0 28px 10px rgb(243 215 116 / 0.56);
+}
+
+.g2048-tile[data-value='4096'] {
+  background: #3c3a32;
+  color: var(--g2048-bright);
+}
+
+.g2048-tile-new {
+  animation: g2048-appear 200ms ease 100ms backwards;
+}
+
+.g2048-tile-merged {
+  z-index: 1;
+  animation: g2048-pop 200ms ease 100ms backwards;
+}
+
+.g2048-message {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  border-radius: 8px;
+  background: rgb(238 228 218 / 0.73);
+  animation: g2048-fade-in 800ms ease 600ms backwards;
+}
+
+.g2048-message[hidden] {
+  display: none;
+}
+
+.g2048-message[data-kind='won'] {
+  background: rgb(237 194 46 / 0.5);
+  color: var(--g2048-bright);
+}
+
+.g2048-message-text {
+  margin: 0;
+  font-size: clamp(32px, calc(var(--g2048-board) * 0.12), 60px);
+  font-weight: 700;
+}
+
+.g2048-message-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.g2048-button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 6px;
+  background: #8f7a66;
+  color: var(--g2048-bright);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.g2048-button[hidden] {
+  display: none;
+}
+
+.g2048-button:focus-visible {
+  outline: 3px solid #3c3a32;
+  outline-offset: 2px;
+}
+
+.g2048-hint {
+  width: var(--g2048-board);
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.g2048-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g2048-tile {
+    transition: none;
+  }
+
+  .g2048-tile-new,
+  .g2048-tile-merged,
+  .g2048-message,
+  .g2048-score-addition {
+    animation: none;
+  }
+}
+
+@keyframes g2048-appear {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+
+@keyframes g2048-pop {
+  0% {
+    scale: 0;
+  }
+  50% {
+    scale: 1.2;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes g2048-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes g2048-score-up {
+  to {
+    opacity: 0;
+    translate: 0 -40px;
+  }
+}
