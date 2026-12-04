@@ -8,10 +8,11 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 
 - `src/store/` — the store UI (game list, search, play page).
 - `src/platform/` — the platform used by games. `src/platform/index.ts` is the **only** entry point games may import; the store runs games through `src/platform/host.ts` (storage and input set-up).
-- `src/games/<id>/` — one folder per game: manifest, rules, renderer, tests, LICENSE (for ports).
+- `src/games/<id>/` — one folder per game: `manifest.ts`, `rules.ts`, `game.ts` (exports `mount`), tests, `preview-script.ts` + `preview/` (store clip and poster), LICENSE (for ports). Sit Cat is the reference.
 - `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
 - `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
-- `.claude/skills/` — project skills (`port-game` arrives with its ticket).
+- `.claude/skills/` — project skills: `port-game` ports a game from a GitHub repo.
+- `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`).
 - `docs/design/store-ux/` — approved store/play-page UX: screenshots, standalone `preview.html`, `tokens.json` (Tailwind theme source). Build UI to match it.
 - Product spec: GitHub issue #1; work is tracked as its sub-issues.
 
@@ -51,6 +52,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.
 - Each game has a manifest with credit (author, source URL, license). The game registry must reject manifests with missing fields (arrives with the registry ticket).
 - Keep pure game rules separate from rendering so the rules can be unit-tested.
+- Start every CSS class and keyframe name a game defines with its id (`sit-cat-…`); game CSS is global once loaded.
 
 ## Porting games (licensing)
 

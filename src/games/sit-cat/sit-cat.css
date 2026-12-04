@@ -1,0 +1,273 @@
+/* Sit Cat. Every class starts with `sit-cat` so nothing leaks into the store. */
+
+.sit-cat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  background: linear-gradient(#fdf3e3 0 72%, #e9cfa8 72% 100%);
+  color: #4a3424;
+  font-family: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.sit-cat-count {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sit-cat-hint {
+  position: absolute;
+  bottom: 12px;
+  margin: 0;
+  font-size: 15px;
+  color: #7a5a40;
+}
+
+.sit-cat-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sit-cat-svg {
+  width: min(80%, 64vh, 480px);
+  height: auto;
+  overflow: visible;
+}
+
+.sit-cat-cat,
+.sit-cat-body,
+.sit-cat-head,
+.sit-cat-tail,
+.sit-cat-react-bubble {
+  transform-box: fill-box;
+}
+
+.sit-cat-cat {
+  transform-origin: 50% 100%;
+}
+
+.sit-cat-tail {
+  transform-origin: 0% 100%;
+  animation: sit-cat-tail 2.4s ease-in-out infinite;
+}
+
+.sit-cat-head {
+  transform-origin: 50% 90%;
+}
+
+.sit-cat-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: sit-cat-blink 5s infinite;
+}
+
+.sit-cat-smile,
+.sit-cat-blush,
+.sit-cat-bubble,
+.sit-cat-happy-eye {
+  opacity: 0;
+}
+
+/* Reactions. Each runs once; the game removes `data-reaction` when it ends. */
+
+.sit-cat-svg[data-reaction='smile'] .sit-cat-smile,
+.sit-cat-svg[data-reaction='smile'] .sit-cat-blush,
+.sit-cat-svg[data-reaction='purr'] .sit-cat-blush {
+  opacity: 1;
+}
+
+.sit-cat-svg[data-reaction='smile'] .sit-cat-mouth {
+  opacity: 0;
+}
+
+.sit-cat-svg[data-reaction='smile'] .sit-cat-head {
+  animation: sit-cat-react-tilt 1.2s ease-in-out;
+}
+
+.sit-cat-svg[data-reaction='jump'] .sit-cat-cat {
+  animation: sit-cat-react-jump 0.9s ease-in-out;
+}
+
+.sit-cat-svg[data-reaction='jog'] .sit-cat-cat {
+  animation: sit-cat-react-jog 2s linear;
+}
+
+.sit-cat-svg[data-reaction='stretch'] .sit-cat-body {
+  transform-origin: 50% 100%;
+  animation: sit-cat-react-stretch 1.4s ease-in-out;
+}
+
+.sit-cat-svg[data-reaction='stretch'] .sit-cat-head {
+  animation: sit-cat-react-yawn 1.4s ease-in-out;
+}
+
+.sit-cat-svg[data-reaction='purr'] .sit-cat-cat {
+  animation: sit-cat-react-purr 1.6s linear;
+}
+
+.sit-cat-svg[data-reaction='purr'] .sit-cat-eye-open {
+  opacity: 0;
+}
+
+.sit-cat-svg[data-reaction='purr'] .sit-cat-happy-eye {
+  opacity: 1;
+}
+
+.sit-cat-svg[data-reaction='purr'] .sit-cat-react-bubble {
+  transform-origin: 0% 100%;
+  animation: sit-cat-react-bubble 1.6s ease-out;
+}
+
+.sit-cat.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sit-cat-tail,
+  .sit-cat-eye {
+    animation: none;
+  }
+}
+
+@keyframes sit-cat-tail {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes sit-cat-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes sit-cat-react-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes sit-cat-react-jump {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.08, 0.88);
+  }
+  50% {
+    transform: translateY(-38%) scale(0.95, 1.06);
+  }
+  85% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+}
+
+@keyframes sit-cat-react-jog {
+  0% {
+    transform: translateX(0) scaleX(1);
+  }
+  24% {
+    transform: translateX(70%) scaleX(1);
+  }
+  25% {
+    transform: translateX(70%) scaleX(-1);
+  }
+  74% {
+    transform: translateX(-70%) scaleX(-1);
+  }
+  75% {
+    transform: translateX(-70%) scaleX(1);
+  }
+  100% {
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes sit-cat-react-stretch {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  40%,
+  70% {
+    transform: scale(1.25, 0.82);
+  }
+}
+
+@keyframes sit-cat-react-yawn {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  40%,
+  70% {
+    transform: translateY(14%) rotate(8deg);
+  }
+}
+
+@keyframes sit-cat-react-purr {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-1.2%);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(1.2%);
+  }
+}
+
+@keyframes sit-cat-react-bubble {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20%,
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) translateY(-10%);
+  }
+}

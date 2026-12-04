@@ -9,7 +9,9 @@ async function openGame(
   title: string,
 ) {
   const grid = screen.getByRole('region', { name: 'All games' });
-  await user.click(within(grid).getByRole('link', { name: new RegExp(title) }));
+  // A lone Sit Cat is repeated as filler; any of its cards opens it.
+  const cards = within(grid).getAllByRole('link', { name: new RegExp(title) });
+  await user.click(cards[0] as HTMLElement);
   await screen.findByText(`${title} is running`);
 }
 

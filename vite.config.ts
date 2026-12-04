@@ -48,6 +48,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'eslint/**/*.test.js'],
+    include: [
+      'src/**/*.test.{ts,tsx}',
+      'eslint/**/*.test.js',
+      'scripts/**/*.test.ts',
+    ],
   },
 });

@@ -22,3 +22,4 @@ export type {
   SwipeDirection,
 } from './game-contract';
 export { gameOrientations } from './game-contract';
+export type { PreviewDriver, PreviewScript } from './preview-contract';
