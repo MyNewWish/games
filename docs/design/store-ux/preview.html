@@ -6,9 +6,9 @@
     <title>Store UX design — standalone preview</title>
     <!--
   Standalone copy of the approved store UX design (issue #2), so it can be viewed
-  without Claude Design. Open this file in a browser. Query params pick a screen:
-    ?screen=store&phone=1&dark=1&variant=default|empty|noResults
-    ?screen=play&phone=1&dark=1&overlay=none|credits|reset|rotate
+  without Claude Design. Open this file in a browser. The URL hash picks a screen (?query works too):
+    #screen=store&phone=1&dark=1&variant=default|empty|noResults
+    #screen=play&phone=1&dark=1&overlay=none|credits|reset|rotate
   No params shows every screen. Google Fonts is the only network request.
 -->
     <link
@@ -57,7 +57,7 @@
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
         background: #fff;
       }
-      .clip iframe {
+      .clip .screen {
         border: 0;
         transform-origin: 0 0;
         display: block;
@@ -213,41 +213,52 @@
         },
       };
 
-      const params = new URLSearchParams(location.search);
-      const opts = {
-        screen: params.get('screen'),
-        dark: params.get('dark') === '1',
-        phone: params.get('phone') === '1',
-        variant: params.get('variant') || 'default',
-        overlay: params.get('overlay') || 'none',
-      };
-      const state = {
-        q: opts.variant === 'noResults' ? 'chess' : '',
+      function parseOpts() {
+        return parseOptsFrom(
+          location.hash.length > 1
+            ? location.hash.slice(1)
+            : location.search.slice(1),
+        );
+      }
+      function parseOptsFrom(raw) {
+        const params = new URLSearchParams(raw);
+        return {
+          screen: params.get('screen'),
+          dark: params.get('dark') === '1',
+          phone: params.get('phone') === '1',
+          variant: params.get('variant') || 'default',
+          overlay: params.get('overlay') || 'none',
+        };
+      }
+      const initialState = (o) => ({
+        q: o.variant === 'noResults' ? 'chess' : '',
         tag: 'All',
-        overlay: opts.overlay,
-      };
+        overlay: o.overlay,
+      });
+      let opts = parseOpts();
+      let state = initialState(opts);
       const H = (s) =>
         String(s).replace(
           /[&<>"]/g,
           (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
         );
 
-      function storePage() {
-        const { dark, phone, variant } = opts;
+      function storePage(o, st) {
+        const { dark, phone, variant } = o;
         const t = dark ? THEME.dark : THEME.light;
         const pad = phone ? 16 : 48;
         const all = variant === 'empty' ? [] : CATALOG;
-        const needle = state.q.trim().toLowerCase();
+        const needle = st.q.trim().toLowerCase();
         const games = all.filter(
           (g) =>
-            (state.tag === 'All' || g.tags.includes(state.tag)) &&
+            (st.tag === 'All' || g.tags.includes(st.tag)) &&
             (!needle ||
               `${g.title} ${g.desc} ${g.tags.join(' ')}`
                 .toLowerCase()
                 .includes(needle)),
         );
         const search = (h) =>
-          `<label style="display:flex;align-items:center;gap:10px;${phone ? '' : 'width:360px;'}height:${h}px;padding:0 14px;border:1px solid ${t.border};border-radius:12px;background:${phone ? t.surface : t.bg};color:${t.muted}">${SEARCH_ICON}<input id="q" type="search" aria-label="Search games" placeholder="Search games" value="${H(state.q)}" style="flex:1;min-width:0;border:0;outline:none;background:transparent;color:${t.text};font:inherit;${phone ? 'font-size:16px' : ''}"></label>`;
+          `<label style="display:flex;align-items:center;gap:10px;${phone ? '' : 'width:360px;'}height:${h}px;padding:0 14px;border:1px solid ${t.border};border-radius:12px;background:${phone ? t.surface : t.bg};color:${t.muted}">${SEARCH_ICON}<input id="q" type="search" aria-label="Search games" placeholder="Search games" value="${H(st.q)}" style="flex:1;min-width:0;border:0;outline:none;background:transparent;color:${t.text};font:inherit;${phone ? 'font-size:16px' : ''}"></label>`;
         const card = (g, i) => {
           const preview =
             g.id === 'sit-cat'
@@ -255,7 +266,7 @@
               : g.id === '2048'
                 ? BOARD_2048(phone ? 84 : 128)
                 : GLYPH(phone ? 84 : 128, g.glyph);
-          return `<a href="?screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;flex-direction:column;overflow:hidden;border:1px solid ${t.border};border-radius:16px;background:${t.surface};color:${t.text};text-decoration:none">
+          return `<a href="#screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;flex-direction:column;overflow:hidden;border:1px solid ${t.border};border-radius:16px;background:${t.surface};color:${t.text};text-decoration:none">
       <span role="img" aria-label="${H(g.title)} gameplay preview" style="position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;overflow:hidden;background:${dark ? g.dk : g.lt}">${preview}
         <span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:3px;background:${t.track}"><svg width="100%" height="3" style="display:block"><rect height="3" fill="${t.text}" opacity="0.55"><animate attributeName="width" values="0%;100%" dur="${4 + (i % 3)}s" repeatCount="indefinite"/></rect></svg></span></span>
       <span style="display:flex;flex-direction:column;gap:4px;padding:${phone ? 12 : 16}px">
@@ -267,18 +278,18 @@
         const recent = CATALOG.slice(0, 2)
           .map(
             (g, i) =>
-              `<a href="?screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:220px;padding:10px 16px 10px 10px;border:1px solid ${t.border};border-radius:14px;background:${t.surface};color:${t.text};text-decoration:none"><span style="display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;background:${dark ? g.dk : g.lt};font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px">${g.glyph}</span><span style="display:flex;flex-direction:column"><span style="font-weight:600">${g.title}</span><span style="font-size:13px;color:${t.muted}">${i === 0 ? 'Played today' : 'Played yesterday'}</span></span></a>`,
+              `<a href="#screen=play${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" style="display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:220px;padding:10px 16px 10px 10px;border:1px solid ${t.border};border-radius:14px;background:${t.surface};color:${t.text};text-decoration:none"><span style="display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;background:${dark ? g.dk : g.lt};font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px">${g.glyph}</span><span style="display:flex;flex-direction:column"><span style="font-weight:600">${g.title}</span><span style="font-size:13px;color:${t.muted}">${i === 0 ? 'Played today' : 'Played yesterday'}</span></span></a>`,
           )
           .join('');
         const chips = TAGS.map((name) => {
-          const on = name === state.tag;
+          const on = name === st.tag;
           return `<button type="button" data-tag="${name}" aria-pressed="${on}" style="flex:0 0 auto;height:36px;padding:0 14px;border:1px solid ${on ? t.text : t.border};border-radius:999px;background:${on ? t.text : t.chip};color:${on ? t.bg : t.text};font:inherit;font-size:14px;font-weight:500;cursor:pointer">${name}</button>`;
         }).join('');
         const panel = (icon, title, body, button) =>
           `<div role="status" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 24px;border:1px dashed ${t.border};border-radius:16px;text-align:center">${icon}<p style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:20px">${title}</p><p style="margin:0;color:${t.muted}">${body}</p>${button || ''}</div>`;
-        return `<div style="width:${phone ? 390 : 1280}px;min-height:100vh;background:${t.bg};color:${t.text};font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5">
+        return `<div style="width:${phone ? 390 : 1280}px;${o.inline ? '' : 'min-height:100vh;'}background:${t.bg};color:${t.text};font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5">
     <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;padding:0 ${pad}px;border-bottom:1px solid ${t.border};background:${t.surface}">
-      <a href="?" style="display:flex;align-items:center;gap:10px;color:${t.text};text-decoration:none;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px"><span style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:${t.accent};color:${t.onAccent}">${PAD_ICON(18)}</span>mynewwish games</a>
+      <a href="#" style="display:flex;align-items:center;gap:10px;color:${t.text};text-decoration:none;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px"><span style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:${t.accent};color:${t.onAccent}">${PAD_ICON(18)}</span>mynewwish games</a>
       ${phone ? '' : search(44)}
     </header>
     <main style="display:flex;flex-direction:column;gap:${phone ? 20 : 28}px;padding:${phone ? 20 : 40}px ${pad}px 48px">
@@ -292,10 +303,10 @@
     </main></div>`;
       }
 
-      function playPage() {
-        const { dark, phone } = opts;
+      function playPage(o, st) {
+        const { dark, phone } = o;
         const t = dark ? THEME.dark : THEME.light;
-        const overlay = state.overlay;
+        const overlay = st.overlay;
         const barH = phone ? 52 : 60;
         const title = overlay === 'rotate' ? 'Breakout' : 'Sit Cat';
         const icon = {
@@ -340,7 +351,7 @@
         const rotate = `<div role="status" style="position:absolute;left:0;right:0;top:${barH}px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px;text-align:center;background:${t.bg}"><svg width="72" height="72" viewBox="0 0 48 48" fill="none" stroke="${t.text}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="15" y="6" width="18" height="30" rx="3"/><path d="M22 31h4"/><path d="M38 22a14 14 0 0 1-6 14"/><path d="M32 32v4h4"/></svg><p style="margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:22px">Rotate your phone</p><p style="margin:0;color:${t.muted};max-width:280px">${title} plays best in landscape.</p><button type="button" data-close style="margin-top:8px;height:44px;padding:0 20px;border:1px solid ${t.border};border-radius:10px;background:transparent;color:${t.text};font:inherit;font-weight:600;cursor:pointer">Play anyway</button></div>`;
         return `<div style="position:relative;width:${phone ? 390 : 1280}px;height:${phone ? 844 : 800}px;overflow:hidden;display:flex;flex-direction:column;background:${t.bg};color:${t.text};font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5">
     <header style="display:flex;align-items:center;gap:8px;height:${barH}px;flex:0 0 auto;padding:0 ${phone ? 4 : 16}px;border-bottom:1px solid ${t.border};background:${t.surface}">
-      <a href="?screen=store${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" aria-label="Back to games" style="display:flex;align-items:center;gap:6px;height:44px;min-width:44px;justify-content:center;padding:0 ${phone ? 0 : 12}px;border-radius:10px;color:${t.text};text-decoration:none;font-weight:500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>${phone ? '' : '<span>Games</span>'}</a>
+      <a href="#screen=store${dark ? '&dark=1' : ''}${phone ? '&phone=1' : ''}" aria-label="Back to games" style="display:flex;align-items:center;gap:6px;height:44px;min-width:44px;justify-content:center;padding:0 ${phone ? 0 : 12}px;border-radius:10px;color:${t.text};text-decoration:none;font-weight:500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>${phone ? '' : '<span>Games</span>'}</a>
       <h1 style="flex:1;min-width:0;margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:${phone ? 17 : 18}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</h1>${actions}
     </header>
     <main aria-label="Game" style="position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:${t.stage}">
@@ -357,10 +368,10 @@
         [
           'Store home',
           [
-            ['store-desktop-light', 'Desktop, light', '?screen=store'],
-            ['store-desktop-dark', 'Desktop, dark', '?screen=store&dark=1'],
-            ['store-phone-light', 'Phone, light', '?screen=store&phone=1'],
-            ['store-phone-dark', 'Phone, dark', '?screen=store&phone=1&dark=1'],
+            ['store-desktop-light', 'Desktop, light', '#screen=store'],
+            ['store-desktop-dark', 'Desktop, dark', '#screen=store&dark=1'],
+            ['store-phone-light', 'Phone, light', '#screen=store&phone=1'],
+            ['store-phone-dark', 'Phone, dark', '#screen=store&phone=1&dark=1'],
           ],
         ],
         [
@@ -369,12 +380,12 @@
             [
               'store-empty-phone-light',
               'Empty store, phone',
-              '?screen=store&phone=1&variant=empty',
+              '#screen=store&phone=1&variant=empty',
             ],
             [
               'store-no-results-desktop-dark',
               'No results, desktop, dark',
-              '?screen=store&dark=1&variant=noResults',
+              '#screen=store&dark=1&variant=noResults',
             ],
           ],
         ],
@@ -384,18 +395,18 @@
             [
               'play-desktop-light-credits',
               'Desktop, light, credits open',
-              '?screen=play&overlay=credits',
+              '#screen=play&overlay=credits',
             ],
-            ['play-desktop-dark', 'Desktop, dark', '?screen=play&dark=1'],
+            ['play-desktop-dark', 'Desktop, dark', '#screen=play&dark=1'],
             [
               'play-phone-light',
               'Phone, light (icon bar)',
-              '?screen=play&phone=1',
+              '#screen=play&phone=1',
             ],
             [
               'play-phone-dark-credits',
               'Phone, dark, credits sheet',
-              '?screen=play&phone=1&dark=1&overlay=credits',
+              '#screen=play&phone=1&dark=1&overlay=credits',
             ],
           ],
         ],
@@ -405,41 +416,51 @@
             [
               'play-reset-phone-light',
               'Reset confirmation, phone',
-              '?screen=play&phone=1&overlay=reset',
+              '#screen=play&phone=1&overlay=reset',
             ],
             [
               'play-rotate-phone-dark',
               'Rotate hint, phone, dark',
-              '?screen=play&phone=1&dark=1&overlay=rotate',
+              '#screen=play&phone=1&dark=1&overlay=rotate',
             ],
             [
               'play-reset-desktop-dark',
               'Reset confirmation, desktop, dark',
-              '?screen=play&dark=1&overlay=reset',
+              '#screen=play&dark=1&overlay=reset',
             ],
           ],
         ],
       ];
 
       function gallery() {
-        return `<div class="gallery"><h1>Store UX design</h1><p>Standalone copy of the approved design (issue #2). Click a title to open a screen on its own; store search, tag chips and play-page buttons work.</p>${SCREENS.map(
-          ([section, items]) =>
-            `<h2>${section}</h2><div class="row">${items
-              .map(([, label, q]) => {
-                const phone = q.includes('phone=1');
-                const w = phone ? 390 : 1280;
-                const h = q.includes('screen=store')
-                  ? phone
-                    ? 1640
-                    : 1180
-                  : phone
-                    ? 844
-                    : 800;
-                const s = phone ? 0.5 : 0.35;
-                return `<div class="frame"><a href="${q}">${label}</a><div class="clip" style="width:${w * s}px;height:${h * s}px"><iframe src="${q}" width="${w}" height="${h}" style="transform:scale(${s})" loading="lazy" title="${label}"></iframe></div></div>`;
-              })
-              .join('')}</div>`,
-        ).join('')}</div>`;
+        const intro =
+          '<h1>Store UX design</h1><p>Standalone copy of the approved design (issue #2). Click a title to open that screen on its own, where store search, tag chips and play-page buttons work.</p>';
+        const sections = SCREENS.map(([section, items]) => {
+          const frames = items.map(([, label, link]) => {
+            const o = { ...parseOptsFrom(link.slice(1)), inline: true };
+            const w = o.phone ? 390 : 1280;
+            const h =
+              o.screen === 'store'
+                ? o.variant === 'empty'
+                  ? 844
+                  : o.variant === 'noResults'
+                    ? 900
+                    : o.phone
+                      ? 1640
+                      : 1180
+                : o.phone
+                  ? 844
+                  : 800;
+            const scale = o.phone ? 0.5 : 0.35;
+            const html =
+              o.screen === 'store'
+                ? storePage(o, initialState(o))
+                : playPage(o, initialState(o));
+            return `<div class="frame"><a href="${link}">${label}</a><div class="clip" style="width:${w * scale}px;height:${h * scale}px"><div class="screen" inert style="width:${w}px;height:${h}px;transform:scale(${scale})">${html}</div></div></div>`;
+          });
+          return `<h2>${section}</h2><div class="row">${frames.join('')}</div>`;
+        });
+        return `<div class="gallery">${intro}${sections.join('')}</div>`;
       }
 
       function render() {
@@ -448,9 +469,9 @@
           document.activeElement && document.activeElement.id === 'q';
         app.innerHTML =
           opts.screen === 'store'
-            ? storePage()
+            ? storePage(opts, state)
             : opts.screen === 'play'
-              ? playPage()
+              ? playPage(opts, state)
               : gallery();
         if (focused) {
           const q = document.getElementById('q');
@@ -479,6 +500,12 @@
         else if (el.dataset.action === 'Restart') state.overlay = 'none';
         else if (el.hasAttribute('data-reset')) state.overlay = 'reset';
         else if (el.hasAttribute('data-close')) state.overlay = 'none';
+        render();
+      });
+      window.addEventListener('hashchange', () => {
+        opts = parseOpts();
+        state = initialState(opts);
+        window.scrollTo(0, 0);
         render();
       });
       render();

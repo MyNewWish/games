@@ -4,11 +4,11 @@ The approved UX for the game store and play page ([#2](https://github.com/MyNewW
 This folder is the in-repo copy, for people without access to the original Claude Design canvas.
 
 - **`screens/`**: a PNG of every screen (below).
-- **[`preview.html`](preview.html)**: an interactive standalone copy. Open it in a browser. Search, tag chips and the play-page buttons work, and the card previews animate. With no URL parameters it shows every screen. Parameters pick one screen, for example `?screen=store&phone=1&dark=1` or `?screen=play&overlay=credits`.
+- **[`preview.html`](preview.html)**: an interactive standalone copy. Open it in a browser. Search, tag chips and the play-page buttons work, and the card previews animate. With no URL hash it shows every screen in a gallery. A hash picks one screen, for example `preview.html#screen=store&phone=1&dark=1` or `#screen=play&overlay=credits`. The gallery draws the screens inline rather than in iframes, so it also works where the file is opened as a `data:` URL.
 - **[`tokens.json`](tokens.json)**: colours, type, spacing, radius, layout and preview rules. This is the source for the Tailwind theme.
 - Original canvas (needs access): https://claude.ai/artifact/GfmKsavuUG7B2QgeDcaJ5v
 
-To regenerate the PNGs after changing `preview.html`, render each `?screen=…` URL with headless Edge or Chrome at the frame size listed below.
+To regenerate the PNGs after changing `preview.html`, render each `#screen=…` URL with headless Edge or Chrome at the frame size listed below.
 
 ## Look
 
