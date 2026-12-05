@@ -180,6 +180,25 @@ describe('pointer', () => {
   });
 });
 
+describe('pointer buttons', () => {
+  it('says which mouse button pressed, and keeps the context menu away', async () => {
+    const { log, area } = await playWith((container, ctx, log) => {
+      ctx.input.onPointer(container, {
+        down: (point) => log.push(point.button),
+      });
+    });
+
+    fireEvent.pointerDown(area, { pointerType: 'mouse', button: 0 });
+    fireEvent.pointerDown(area, { pointerType: 'mouse', button: 2 });
+    fireEvent.pointerDown(area, { pointerType: 'mouse', button: 1 });
+    fireEvent.pointerDown(area, { pointerType: 'touch', button: 0 });
+    const menuShown = fireEvent.contextMenu(area);
+
+    expect(log).toEqual(['primary', 'secondary', 'middle', 'primary']);
+    expect(menuShown).toBe(false);
+  });
+});
+
 describe('pointer cancel', () => {
   it('reports a press the browser cancels as released', async () => {
     const { log, area } = await playWith((container, ctx, log) => {

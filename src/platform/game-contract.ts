@@ -71,12 +71,20 @@ export type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 
 export type PointerKind = 'mouse' | 'touch' | 'pen';
 
+/** Which button pressed: touches and pen tips are `primary`. */
+export type PointerButton = 'primary' | 'middle' | 'secondary';
+
 /** Where a pointer is, relative to the element being listened on. */
 export interface PointerPoint {
   readonly x: number;
   readonly y: number;
   /** Games should treat every kind the same. */
   readonly kind: PointerKind;
+  /**
+   * The button that went down, also reported on its `move` and `up`. Useful
+   * for a right-click action, as long as touch and keys can do it too.
+   */
+  readonly button: PointerButton;
 }
 
 export interface PointerHandlers {
@@ -112,7 +120,8 @@ export interface InputKit {
   ): () => void;
   /**
    * Mouse, touch and pen presses on `target`, all reported the same way. A
-   * press the browser cancels is reported as `up`.
+   * press the browser cancels is reported as `up`. The browser's context
+   * menu (right-click, or a long touch on some phones) stays closed there.
    */
   onPointer(target: HTMLElement, handlers: PointerHandlers): () => void;
 }

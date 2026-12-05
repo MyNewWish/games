@@ -16,6 +16,7 @@ export type {
   GameStorage,
   InputKit,
   JsonValue,
+  PointerButton,
   PointerHandlers,
   PointerKind,
   PointerPoint,

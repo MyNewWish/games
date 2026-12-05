@@ -1,5 +1,6 @@
 import type {
   InputKit,
+  PointerButton,
   PointerHandlers,
   PointerKind,
   PointerPoint,
@@ -15,6 +16,13 @@ const kindOf = (pointerType: string): PointerKind =>
 function directionOf(dx: number, dy: number): SwipeDirection {
   if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
   return dy > 0 ? 'down' : 'up';
+}
+
+/** Touches and pen tips are always `primary`. */
+function buttonOf(event: PointerEvent): PointerButton {
+  if (kindOf(event.pointerType) !== 'mouse') return 'primary';
+  if (event.button === 2) return 'secondary';
+  return event.button === 1 ? 'middle' : 'primary';
 }
 
 /** Letters match in either case; other keys (`ArrowUp`, `' '`) match exactly. */
@@ -120,17 +128,21 @@ export function createInputKit(container: HTMLElement): {
     },
 
     onPointer(target, handlers: PointerHandlers) {
+      /** The button of the press under way (moves and ups report button -1 or 0). */
+      let button: PointerButton = 'primary';
       const pointAt = (event: PointerEvent): PointerPoint => {
         const box = target.getBoundingClientRect();
         return {
           x: event.clientX - box.left,
           y: event.clientY - box.top,
           kind: kindOf(event.pointerType),
+          button,
         };
       };
       return track(() => {
         const stops = [
           listen(target, 'pointerdown', (event) => {
+            button = buttonOf(event);
             try {
               // Keep getting move/up while a finger or the mouse button is held,
               // even outside the target.
@@ -149,6 +161,9 @@ export function createInputKit(container: HTMLElement): {
           // A press the browser takes over (e.g. for a system gesture) ends too.
           listen(target, 'pointercancel', (event) => {
             handlers.up?.(pointAt(event));
+          }),
+          listen(target, 'contextmenu', (event) => {
+            event.preventDefault();
           }),
         ];
         return () => {
