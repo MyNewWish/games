@@ -133,6 +133,55 @@ describe('key mapping', () => {
   });
 });
 
+describe("keys on the game's own controls", () => {
+  it("lets Space and Enter press the game's own buttons", async () => {
+    const { user, log } = await playWith((container, ctx, log) => {
+      const button = document.createElement('button');
+      button.textContent = 'Easy';
+      button.addEventListener('click', () => log.push('clicked'));
+      container.append(button);
+      ctx.input.onKeys({ ' ': 'jump', Enter: 'jump' }, (action) =>
+        log.push(action),
+      );
+    });
+
+    screen.getByRole('button', { name: 'Easy' }).focus();
+    await user.keyboard(' {Enter}');
+
+    expect(log).toEqual(['clicked', 'clicked']);
+  });
+});
+
+describe('key release', () => {
+  it('reports when a mapped key is let go', async () => {
+    const { user, log } = await playWith((_container, ctx, log) => {
+      ctx.input.onKeys({ x: 'cross' }, (action) => log.push(`down ${action}`), {
+        release: (action) => log.push(`up ${action}`),
+      });
+    });
+
+    await user.keyboard('{X>}{/X}');
+
+    expect(log).toEqual(['down cross', 'up cross']);
+  });
+});
+
+describe('key positions', () => {
+  it('matches a key by its position (KeyboardEvent.code) when its character is not mapped', async () => {
+    const { log, area } = await playWith((_container, ctx, log) => {
+      ctx.input.onKeys({ '1': 'one', Digit2: 'two' }, (action, event) =>
+        log.push(`${action}${event.shiftKey ? ' with shift' : ''}`),
+      );
+    });
+
+    fireEvent.keyDown(area, { key: '1', code: 'Digit1' });
+    fireEvent.keyDown(area, { key: '@', code: 'Digit2', shiftKey: true });
+    fireEvent.keyDown(area, { key: '"', code: 'Digit2', shiftKey: true });
+
+    expect(log).toEqual(['one', 'two with shift', 'two with shift']);
+  });
+});
+
 describe('key mapping after using the top bar', () => {
   it('still plays by keyboard after the About panel closes', async () => {
     const { user, log } = await playWith((_container, ctx, log) => {
@@ -181,11 +230,13 @@ describe('pointer', () => {
 });
 
 describe('pointer buttons', () => {
-  it('says which mouse button pressed, and keeps the context menu away', async () => {
+  it('says which mouse button pressed, and can keep the context menu away', async () => {
     const { log, area } = await playWith((container, ctx, log) => {
-      ctx.input.onPointer(container, {
-        down: (point) => log.push(point.button),
-      });
+      ctx.input.onPointer(
+        container,
+        { down: (point) => log.push(point.button) },
+        { blockContextMenu: true },
+      );
     });
 
     fireEvent.pointerDown(area, { pointerType: 'mouse', button: 0 });
@@ -196,6 +247,16 @@ describe('pointer buttons', () => {
 
     expect(log).toEqual(['primary', 'secondary', 'middle', 'primary']);
     expect(menuShown).toBe(false);
+  });
+});
+
+describe('context menu', () => {
+  it('leaves the context menu alone unless asked', async () => {
+    const { area } = await playWith((container, ctx) => {
+      ctx.input.onPointer(container, { down: () => {} });
+    });
+
+    expect(fireEvent.contextMenu(area)).toBe(true);
   });
 });
 

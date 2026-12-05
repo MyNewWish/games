@@ -304,13 +304,13 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.colClues.innerHTML = game.clues.cols
       .map(
         (clue, c) =>
-          `<div class="nonogram-clue" aria-label="Column ${String(c + 1)}: ${clue.join(' ') || '0'}">${clueHtml(clue)}</div>`,
+          `<div class="nonogram-clue"><span class="nonogram-visually-hidden">Column ${String(c + 1)} clue:</span>${clueHtml(clue)}</div>`,
       )
       .join('');
     ui.rowClues.innerHTML = game.clues.rows
       .map(
         (clue, r) =>
-          `<div class="nonogram-clue" aria-label="Row ${String(r + 1)}: ${clue.join(' ') || '0'}">${clueHtml(clue)}</div>`,
+          `<div class="nonogram-clue"><span class="nonogram-visually-hidden">Row ${String(r + 1)} clue:</span>${clueHtml(clue)}</div>`,
       )
       .join('');
     ui.cells.innerHTML = Array.from(
@@ -530,37 +530,30 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     return { row, col };
   };
 
-  ctx.input.onPointer(ui.cells, {
-    down(point) {
-      ui.root.classList.remove('nonogram-keyboard');
-      const cell = cellAt(point);
-      if (!cell) return;
-      const want: Mark = point.button === 'secondary' ? 'crossed' : mode;
-      startStroke(cell, want);
+  ctx.input.onPointer(
+    ui.cells,
+    {
+      down(point) {
+        ui.root.classList.remove('nonogram-keyboard');
+        const cell = cellAt(point);
+        if (!cell) return;
+        const want: Mark = point.button === 'secondary' ? 'crossed' : mode;
+        startStroke(cell, want);
+      },
+      move(point) {
+        if (!stroke) return;
+        const cell = cellAt(point);
+        if (!cell) return;
+        extendStroke(cell);
+        cursor = cell;
+        render();
+      },
+      up() {
+        endStroke();
+      },
     },
-    move(point) {
-      if (!stroke) return;
-      const cell = cellAt(point);
-      if (!cell) return;
-      extendStroke(cell);
-      cursor = cell;
-      render();
-    },
-    up() {
-      endStroke();
-    },
-  });
-
-  /** The key holding a keyboard stroke, so its release ends it. */
-  let strokeKey: string | undefined;
-  const onKeyUp = (event: KeyboardEvent) => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    if (key === strokeKey) {
-      strokeKey = undefined;
-      endStroke();
-    }
-  };
-  window.addEventListener('keyup', onKeyUp);
+    { blockContextMenu: true },
+  );
 
   const moveCursor = (dr: number, dc: number) => {
     if (!state) return;
@@ -575,42 +568,36 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.announcer.textContent = `Row ${String(cursor.row + 1)}, column ${String(cursor.col + 1)}: ${mark}. Row clue ${state.clues.rows[cursor.row]?.join(' ') || '0'}, column clue ${state.clues.cols[cursor.col]?.join(' ') || '0'}.`;
   };
 
-  ctx.input.onKeys(keyMap, (action, event) => {
-    // Space and Enter on one of the game's own buttons press that button.
-    const target = event.target;
-    if (
-      (event.key === ' ' || event.key === 'Enter') &&
-      target instanceof HTMLElement &&
-      ui.root.contains(target) &&
-      target.closest('button, summary')
-    ) {
-      (target.closest('button, summary') as HTMLElement).click();
-      return;
-    }
-    if (!state || !ui.message.hidden) {
-      if (state && !ui.message.hidden && action === 'fill') ui.next.click();
-      return;
-    }
-    ui.root.classList.add('nonogram-keyboard');
-    if (action === 'up') moveCursor(-1, 0);
-    else if (action === 'down') moveCursor(1, 0);
-    else if (action === 'left') moveCursor(0, -1);
-    else if (action === 'right') moveCursor(0, 1);
-    else if (action === 'undo' || action === 'redo') {
-      const next = action === 'undo' ? undo(state) : redo(state);
-      if (next !== state) ctx.sound.play(undoSound);
-      apply(next, true);
-    } else if (action === 'clear') {
-      apply(setCell(state, cursor, 'blank'));
-    } else if (!event.repeat) {
-      strokeKey = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      startStroke(cursor, action === 'cross' ? 'crossed' : 'filled');
-      if (event.key === 'Enter') {
-        strokeKey = undefined;
-        endStroke();
+  ctx.input.onKeys(
+    keyMap,
+    (action, event) => {
+      if (!state || !ui.message.hidden) {
+        if (state && !ui.message.hidden && action === 'fill') ui.next.click();
+        return;
       }
-    }
-  });
+      ui.root.classList.add('nonogram-keyboard');
+      if (action === 'up') moveCursor(-1, 0);
+      else if (action === 'down') moveCursor(1, 0);
+      else if (action === 'left') moveCursor(0, -1);
+      else if (action === 'right') moveCursor(0, 1);
+      else if (action === 'undo' || action === 'redo') {
+        const next = action === 'undo' ? undo(state) : redo(state);
+        if (next !== state) ctx.sound.play(undoSound);
+        apply(next, true);
+      } else if (action === 'clear') {
+        apply(setCell(state, cursor, 'blank'));
+      } else if (!event.repeat) {
+        // Holding Space or X while moving paints a line; Enter marks one cell.
+        startStroke(cursor, action === 'cross' ? 'crossed' : 'filled');
+        if (event.key === 'Enter') endStroke();
+      }
+    },
+    {
+      release(action) {
+        if (action === 'fill' || action === 'cross') endStroke();
+      },
+    },
+  );
 
   // ── Buttons ──────────────────────────────────────────────────────────────
 
@@ -665,7 +652,6 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       syncClock();
       saveProgress();
       resizeObserver?.disconnect();
-      window.removeEventListener('keyup', onKeyUp);
       ui.groups.removeEventListener('click', onTile);
       for (const button of ui.modes)
         button.removeEventListener('click', onMode);

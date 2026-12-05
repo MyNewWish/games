@@ -43,7 +43,7 @@ export type SavedGame = {
 
 export type Difficulty = 'beginner' | 'intermediate' | 'expert';
 
-export const difficulties: Readonly<
+const difficulties: Readonly<
   Record<
     Difficulty,
     { readonly rows: number; readonly cols: number; readonly mines: number }

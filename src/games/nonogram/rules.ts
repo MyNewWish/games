@@ -120,7 +120,7 @@ export function solveLine(
  * changes. Cells logic can't settle stay `unknown`; `undefined` means the
  * clues contradict each other.
  */
-export function solveByLines(clues: Clues): LineCell[][] | undefined {
+function solveByLines(clues: Clues): LineCell[][] | undefined {
   const width = clues.cols.length;
   const grid: LineCell[][] = clues.rows.map(() =>
     Array<LineCell>(width).fill('unknown'),

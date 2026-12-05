@@ -5,6 +5,7 @@ import {
   clear,
   conflicts,
   countSolutions,
+  solutionOf,
   enter,
   generatePuzzle,
   isSolved,
@@ -89,6 +90,29 @@ describe('Mathdoku cage arithmetic', () => {
 describe('Mathdoku solver', () => {
   it('finds the one solution of the worked puzzle', () => {
     expect(countSolutions(worked, 2)).toBe(1);
+  });
+
+  it('counts both solutions of a puzzle that has two', () => {
+    // Brute force over every 4×4 Latin square finds exactly two that fit:
+    // 1234/3412/4321/2143 and 1234/3412/4123/2341.
+    const twoWays: Puzzle = {
+      size: 4,
+      cages: [
+        { cells: [0, 4], op: '/', target: 3 },
+        { cells: [1, 2], op: '+', target: 5 },
+        { cells: [3, 7], op: '/', target: 2 },
+        { cells: [5, 6, 10], op: '*', target: 8 },
+        { cells: [8, 12], op: '-', target: 2 },
+        { cells: [9, 13], op: '-', target: 2 },
+        { cells: [11, 15, 14], op: '*', target: 12 },
+      ],
+    };
+
+    expect(countSolutions(twoWays, 5)).toBe(2);
+  });
+
+  it('gives the solution of the worked puzzle', () => {
+    expect(solutionOf(worked)).toEqual(answer.join('').split('').map(Number));
   });
 
   it('stops counting at the limit for a puzzle with many solutions', () => {
@@ -219,7 +243,7 @@ describe('Mathdoku play', () => {
 
 describe('Mathdoku puzzle generator', () => {
   it.each([4, 5, 6, 7])(
-    'makes %i×%i puzzles with one solution and sound cages',
+    'makes puzzles %i wide with one solution and sound cages',
     (size) => {
       for (const seed of [1, 2, 3]) {
         const puzzle = generatePuzzle(size, seeded(seed));
@@ -255,6 +279,26 @@ describe('Mathdoku puzzle generator', () => {
           expect(reached.size).toBe(cage.cells.length);
         }
         expect(countSolutions(puzzle, 2)).toBe(1);
+
+        // The solution is a Latin square that meets every cage, and ÷ cages
+        // divide exactly.
+        const solution = solutionOf(puzzle) ?? [];
+        const lines = Array.from({ length: size }, (_, i) => [
+          solution.slice(i * size, i * size + size),
+          solution.filter((_, cell) => cell % size === i),
+        ]).flat();
+        for (const line of lines) {
+          expect([...line].sort((a, b) => a - b)).toEqual(
+            Array.from({ length: size }, (_, i) => i + 1),
+          );
+        }
+        for (const cage of puzzle.cages) {
+          const numbers = cage.cells.map((cell) => solution[cell] ?? 0);
+          expect(cageMet(cage, numbers)).toBe(true);
+          if (cage.op === '/') {
+            expect(Math.max(...numbers) % Math.min(...numbers)).toBe(0);
+          }
+        }
       }
     },
   );

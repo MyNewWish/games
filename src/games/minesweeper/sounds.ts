@@ -28,6 +28,18 @@ export function openSound(cellsOpened: number): SoundEffect {
   ];
 }
 
+/** Two quick knocks as an opened number clears the cells around it. */
+export const chordSound: SoundEffect = [
+  { wave: 'triangle', frequency: 330, duration: 0.05, volume: 0.4 },
+  {
+    wave: 'triangle',
+    frequency: 440,
+    duration: 0.05,
+    delay: 0.06,
+    volume: 0.4,
+  },
+];
+
 export const flagSound: SoundEffect = [
   {
     wave: 'square',

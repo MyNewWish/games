@@ -187,6 +187,11 @@ function solutions(puzzle: Puzzle, limit: number): number[][] {
   return found;
 }
 
+/** The puzzle's solution (row by row), or the first one found if it has several. */
+export function solutionOf(puzzle: Puzzle): number[] | undefined {
+  return solutions(puzzle, 1)[0];
+}
+
 /** How many solutions the puzzle has, counting no higher than `limit`. */
 export function countSolutions(puzzle: Puzzle, limit: number): number {
   return solutions(puzzle, limit).length;
@@ -316,32 +321,34 @@ export function generatePuzzle(size: number, random: Random): Puzzle {
       const rest = cage.cells.filter((cell) => cell !== differs);
       return [
         { cells: [differs], op: '=' as const, target: square[differs] ?? 1 },
-        ...(rest.length > 0 && isConnected(rest, size)
-          ? [cageRule(rest, numbersIn(rest), random)]
-          : rest.map((cell) => cageRule([cell], numbersIn([cell]), random))),
+        ...pieces(rest, size).map((piece) =>
+          cageRule(piece, numbersIn(piece), random),
+        ),
       ];
     });
     puzzle = { size, cages };
   }
 }
 
-function isConnected(cells: readonly number[], size: number): boolean {
-  const inside = new Set(cells);
-  const queue = cells.slice(0, 1);
-  const reached = new Set(queue);
-  for (const cell of queue) {
-    const col = cell % size;
-    const touching = [cell - size, cell + size];
-    if (col > 0) touching.push(cell - 1);
-    if (col < size - 1) touching.push(cell + 1);
-    for (const next of touching) {
-      if (inside.has(next) && !reached.has(next)) {
-        reached.add(next);
-        queue.push(next);
+/** Splits cells into their connected pieces. */
+function pieces(cells: readonly number[], size: number): number[][] {
+  const left = new Set(cells);
+  const found: number[][] = [];
+  for (const start of cells) {
+    if (!left.delete(start)) continue;
+    const piece = [start];
+    for (const cell of piece) {
+      const col = cell % size;
+      const touching = [cell - size, cell + size];
+      if (col > 0) touching.push(cell - 1);
+      if (col < size - 1) touching.push(cell + 1);
+      for (const next of touching) {
+        if (left.delete(next)) piece.push(next);
       }
     }
+    found.push(piece);
   }
-  return reached.size === cells.length;
+  return found;
 }
 
 // ── Playing ────────────────────────────────────────────────────────────────
@@ -567,8 +574,8 @@ export function restore(saved: unknown): GameState | undefined {
   if (
     typeof size !== 'number' ||
     !Number.isInteger(size) ||
-    size < 3 ||
-    size > 9
+    size < 4 ||
+    size > 7
   )
     return undefined;
   const total = size * size;

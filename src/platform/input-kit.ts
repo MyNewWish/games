@@ -72,7 +72,12 @@ export function createInputKit(container: HTMLElement): {
    */
   const isForGame = (event: KeyboardEvent) => {
     const target = event.target;
-    if (!(target instanceof Element) || container.contains(target)) return true;
+    if (!(target instanceof Element)) return true;
+    const pressesControl = event.key === ' ' || event.key === 'Enter';
+    if (container.contains(target)) {
+      // Space and Enter on the game's own buttons press them.
+      return !(pressesControl && target.closest('button, a[href], summary'));
+    }
     if (target.closest('[role="dialog"], [role="alertdialog"]')) return false;
     if (
       target.closest('input, textarea, select, [contenteditable="true"]') !==
@@ -80,8 +85,19 @@ export function createInputKit(container: HTMLElement): {
     ) {
       return false;
     }
-    const pressesControl = event.key === ' ' || event.key === 'Enter';
     return !(pressesControl && target.closest('button, a[href], summary'));
+  };
+
+  /** The action for a key: by its character, else by its position on the keyboard. */
+  const actionFor = <Action extends string>(
+    keyMap: Readonly<Record<string, Action>>,
+    event: KeyboardEvent,
+  ): Action | undefined => {
+    const key = normaliseKey(event.key);
+    if (Object.hasOwn(keyMap, key)) return keyMap[key];
+    return event.code && Object.hasOwn(keyMap, event.code)
+      ? keyMap[event.code]
+      : undefined;
   };
 
   const kit: InputKit = {
@@ -112,22 +128,30 @@ export function createInputKit(container: HTMLElement): {
       });
     },
 
-    onKeys(keyMap, handler) {
-      return track(() =>
-        listen(window, 'keydown', (event) => {
+    onKeys(keyMap, handler, options = {}) {
+      return track(() => {
+        const stopDown = listen(window, 'keydown', (event) => {
           if (event.ctrlKey || event.metaKey || event.altKey) return;
           if (!isForGame(event)) return;
-          const key = normaliseKey(event.key);
-          if (!Object.hasOwn(keyMap, key)) return;
-          const action = keyMap[key];
+          const action = actionFor(keyMap, event);
           if (action === undefined) return;
           event.preventDefault();
           handler(action, event);
-        }),
-      );
+        });
+        const { release } = options;
+        if (!release) return stopDown;
+        const stopUp = listen(window, 'keyup', (event) => {
+          const action = actionFor(keyMap, event);
+          if (action !== undefined) release(action, event);
+        });
+        return () => {
+          stopDown();
+          stopUp();
+        };
+      });
     },
 
-    onPointer(target, handlers: PointerHandlers) {
+    onPointer(target, handlers: PointerHandlers, options = {}) {
       /** The button of the press under way (moves and ups report button -1 or 0). */
       let button: PointerButton = 'primary';
       const pointAt = (event: PointerEvent): PointerPoint => {
@@ -162,10 +186,14 @@ export function createInputKit(container: HTMLElement): {
           listen(target, 'pointercancel', (event) => {
             handlers.up?.(pointAt(event));
           }),
-          listen(target, 'contextmenu', (event) => {
-            event.preventDefault();
-          }),
         ];
+        if (options.blockContextMenu) {
+          stops.push(
+            listen(target, 'contextmenu', (event) => {
+              event.preventDefault();
+            }),
+          );
+        }
         return () => {
           for (const stop of stops) stop();
         };

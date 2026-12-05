@@ -16,6 +16,7 @@ import {
 } from './rules';
 import {
   boomSound,
+  chordSound,
   flagSound,
   openSound,
   unflagSound,
@@ -109,20 +110,34 @@ function clock(ms: number): string {
 const flagSvg = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 3.5 16 7.5 7 11.5Z" fill="#e0453a"/></svg>`;
 const mineSvg = `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 2.5v15M2.5 10h15M4.7 4.7l10.6 10.6M15.3 4.7 4.7 15.3"/></g><circle cx="10" cy="10" r="5" fill="currentColor"/><circle cx="8.3" cy="8.3" r="1.4" fill="#fff"/></svg>`;
 
-function cellLabel(cell: CellView): string {
-  if (typeof cell === 'number') {
-    return cell === 0
-      ? 'open'
-      : `${String(cell)} ${cell === 1 ? 'mine' : 'mines'} near`;
-  }
-  return {
-    hidden: 'hidden',
-    flagged: 'flagged',
-    mine: 'mine',
-    exploded: 'exploded mine',
-    'wrong-flag': 'wrong flag',
-  }[cell];
+/** How each kind of hidden or revealed cell reads and looks. */
+const looks: Record<
+  Exclude<CellView, number>,
+  { label: string; icon: string }
+> = {
+  hidden: { label: 'hidden', icon: '' },
+  flagged: { label: 'flagged', icon: flagSvg },
+  mine: { label: 'mine', icon: mineSvg },
+  exploded: { label: 'exploded mine', icon: mineSvg },
+  'wrong-flag': { label: 'wrong flag', icon: flagSvg },
+};
+
+/** What a cell shows: its label for screen readers, and its content. */
+function cellLook(cell: CellView): { label: string; icon: string } {
+  if (typeof cell !== 'number') return looks[cell];
+  if (cell === 0) return { label: 'open', icon: '' };
+  const label = `${String(cell)} ${cell === 1 ? 'mine' : 'mines'} near`;
+  return { label, icon: String(cell) };
 }
+
+const describeCell = ({ row, col }: Cell, cell: CellView) =>
+  `Row ${String(row + 1)}, column ${String(col + 1)}: ${cellLook(cell).label}`;
+
+/** The middle of a board, where the cursor starts. */
+const middleOf = (game: GameState): Cell => ({
+  row: Math.floor(game.rows / 2),
+  col: Math.floor(game.cols / 2),
+});
 
 function build(container: HTMLElement) {
   const root = document.createElement('div');
@@ -190,17 +205,14 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   let state: GameState = newGame(level, { noGuess });
   if (isRecord(savedGame) && savedGame.level === level) {
     const restored = restore(savedGame);
-    const st = restored && status(restored);
-    if (restored && (st === 'playing' || st === 'ready')) {
+    const savedStatus = restored && status(restored);
+    if (restored && (savedStatus === 'playing' || savedStatus === 'ready')) {
       state = restored;
       elapsedMs = isCount(savedGame.elapsedMs) ? savedGame.elapsedMs : 0;
     }
   }
 
-  let cursor: Cell = {
-    row: Math.floor(state.rows / 2),
-    col: Math.floor(state.cols / 2),
-  };
+  let cursor: Cell = middleOf(state);
   let flagMode = false;
   /** Show the expert board turned on its side when that fits a tall screen better. */
   let transposed = false;
@@ -262,7 +274,6 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   const render = () => {
     const board = view(state);
-    const over = status(state);
     const at = toDisplay(cursor);
     cells.forEach((element, i) => {
       const r = Math.floor(i / displayCols());
@@ -273,23 +284,11 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       element.dataset.state = kind;
       element.dataset.count = typeof cell === 'number' ? String(cell) : '';
       element.classList.toggle('minesweeper-cursor', r === at.r && c === at.c);
-      element.setAttribute(
-        'aria-label',
-        `Row ${String(row + 1)}, column ${String(col + 1)}: ${cellLabel(cell)}`,
-      );
-      element.innerHTML =
-        typeof cell === 'number'
-          ? cell === 0
-            ? ''
-            : String(cell)
-          : cell === 'flagged' || cell === 'wrong-flag'
-            ? flagSvg
-            : cell === 'mine' || cell === 'exploded'
-              ? mineSvg
-              : '';
+      element.setAttribute('aria-label', describeCell({ row, col }, cell));
+      element.innerHTML = cellLook(cell).icon;
     });
     ui.mines.textContent = String(minesLeft(state));
-    ui.root.dataset.status = over;
+    ui.root.dataset.status = status(state);
     for (const button of ui.levelButtons) {
       button.setAttribute(
         'aria-pressed',
@@ -327,6 +326,14 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       : new ResizeObserver(layout);
   resizeObserver?.observe(ui.area);
 
+  /** Counts a game as played once its first cell opens. */
+  const countStart = (before: GameState) => {
+    if (status(before) !== 'ready' || status(state) === 'ready') return;
+    const entry = stats[level];
+    stats = { ...stats, [level]: { ...entry, played: entry.played + 1 } };
+    ctx.storage.set(STATS_KEY, stats);
+  };
+
   const finish = (before: GameState) => {
     const now = status(state);
     if (now === status(before) || (now !== 'won' && now !== 'lost')) return;
@@ -337,7 +344,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     stats = {
       ...stats,
       [level]: {
-        played: entry.played + 1,
+        played: entry.played,
         won: entry.won + (now === 'won' ? 1 : 0),
         best: record ? time : entry.best,
       },
@@ -356,10 +363,12 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   const openedCount = (game: GameState) => game.opened.filter(Boolean).length;
 
-  const apply = (next: GameState) => {
+  const apply = (next: GameState, chorded = false) => {
     if (next === state) return;
     const before = state;
     state = next;
+    countStart(before);
+    if (chorded) ctx.sound.play(chordSound);
     if (status(state) !== 'lost') {
       const flagsBefore = before.flagged.filter(Boolean).length;
       const flagsNow = state.flagged.filter(Boolean).length;
@@ -368,8 +377,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       else if (flagsNow > flagsBefore) ctx.sound.play(flagSound);
       else if (flagsNow < flagsBefore) ctx.sound.play(unflagSound);
     }
-    render();
     finish(before);
+    render();
     save();
   };
 
@@ -379,10 +388,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     state = newGame(level, { noGuess });
     elapsedMs = 0;
     runningSince = undefined;
-    cursor = {
-      row: Math.floor(state.rows / 2),
-      col: Math.floor(state.cols / 2),
-    };
+    cursor = middleOf(state);
     ui.message.hidden = true;
     ui.announcer.textContent = `New ${levelNames[level]} game.`;
     transposed = false;
@@ -395,19 +401,15 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const isOpened = (cell: Cell) =>
     typeof view(state)[cell.row]?.[cell.col] === 'number';
 
-  /** The main action on a cell: open it, or chord it if it's already open. */
-  const press = (cell: Cell) => {
+  /**
+   * Acts on a cell: an opened number chords; a hidden cell opens, or takes
+   * or loses a flag when `flagging`.
+   */
+  const act = (cell: Cell, flagging: boolean) => {
     cursor = cell;
-    if (isOpened(cell)) apply(chord(state, cell));
-    else if (flagMode) apply(toggleFlag(state, cell));
+    if (isOpened(cell)) apply(chord(state, cell), true);
+    else if (flagging) apply(toggleFlag(state, cell));
     else apply(open(state, cell));
-    render();
-  };
-
-  const flag = (cell: Cell) => {
-    cursor = cell;
-    if (isOpened(cell)) apply(chord(state, cell));
-    else apply(toggleFlag(state, cell));
     render();
   };
 
@@ -438,40 +440,43 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     holdTimer = undefined;
   };
 
-  ctx.input.onPointer(ui.board, {
-    down(point) {
-      ui.root.classList.remove('minesweeper-keyboard');
-      const cell = cellAt(point);
-      cancelHold();
-      if (!cell || !ui.message.hidden) {
-        pressed = undefined;
-        return;
-      }
-      pressed = { cell, held: false };
-      if (point.button === 'primary') {
-        holdTimer = setTimeout(() => {
-          if (!pressed) return;
-          pressed.held = true;
-          flag(pressed.cell);
-        }, LONG_PRESS_MS);
-      }
-    },
-    move(point) {
-      if (pressed && !same(cellAt(point), pressed.cell)) {
+  ctx.input.onPointer(
+    ui.board,
+    {
+      down(point) {
+        ui.root.classList.remove('minesweeper-keyboard');
+        const cell = cellAt(point);
         cancelHold();
+        if (!cell || !ui.message.hidden) {
+          pressed = undefined;
+          return;
+        }
+        pressed = { cell, held: false };
+        if (point.button === 'primary') {
+          holdTimer = setTimeout(() => {
+            if (!pressed) return;
+            pressed.held = true;
+            act(pressed.cell, true);
+          }, LONG_PRESS_MS);
+        }
+      },
+      move(point) {
+        if (pressed && !same(cellAt(point), pressed.cell)) {
+          cancelHold();
+          pressed = undefined;
+        }
+      },
+      up(point) {
+        cancelHold();
+        const start = pressed;
         pressed = undefined;
-      }
+        if (!start || start.held || !same(cellAt(point), start.cell)) return;
+        if (point.button === 'middle') apply(chord(state, start.cell), true);
+        else act(start.cell, flagMode || point.button === 'secondary');
+      },
     },
-    up(point) {
-      cancelHold();
-      const start = pressed;
-      pressed = undefined;
-      if (!start || start.held || !same(cellAt(point), start.cell)) return;
-      if (point.button === 'secondary') flag(start.cell);
-      else if (point.button === 'middle') apply(chord(state, start.cell));
-      else press(start.cell);
-    },
-  });
+    { blockContextMenu: true },
+  );
 
   const moveCursor = (dr: number, dc: number) => {
     const at = toDisplay(cursor);
@@ -480,21 +485,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     cursor = toCell(r, c);
     render();
     const cell = view(state)[cursor.row]?.[cursor.col] ?? 'hidden';
-    ui.announcer.textContent = `Row ${String(cursor.row + 1)}, column ${String(cursor.col + 1)}: ${cellLabel(cell)}`;
+    ui.announcer.textContent = describeCell(cursor, cell);
   };
 
-  ctx.input.onKeys(keyMap, (action, event) => {
-    // Space and Enter on one of the game's own buttons press that button.
-    const target = event.target;
-    if (
-      (event.key === ' ' || event.key === 'Enter') &&
-      target instanceof HTMLElement &&
-      ui.root.contains(target) &&
-      target.closest('button')
-    ) {
-      target.click();
-      return;
-    }
+  ctx.input.onKeys(keyMap, (action) => {
     ui.root.classList.add('minesweeper-keyboard');
     if (action === 'up') moveCursor(-1, 0);
     else if (action === 'down') moveCursor(1, 0);
@@ -503,11 +497,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'no-guess') toggleNoGuess();
     else if (isLevel(action)) startOver(action);
     else if (!ui.message.hidden) startOver();
-    else if (action === 'open') {
-      if (isOpened(cursor)) apply(chord(state, cursor));
-      else apply(open(state, cursor));
-      render();
-    } else flag(cursor);
+    else act(cursor, action === 'flag');
   });
 
   const onLevel = (event: Event) => {

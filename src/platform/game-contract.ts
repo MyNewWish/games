@@ -109,24 +109,34 @@ export interface InputKit {
     options?: { readonly minDistance?: number },
   ): () => void;
   /**
-   * Maps keys (`KeyboardEvent.key`, letters case-insensitive, `' '` for
-   * Space) to game actions. Mapped keys don't scroll the page. Keys the play
-   * page's own controls need (typing, Space/Enter on its buttons, anything in
-   * an open panel) are not passed to the game.
+   * Maps keys to game actions. A key matches by its character
+   * (`KeyboardEvent.key`, letters case-insensitive, `' '` for Space), or
+   * else by its position (`KeyboardEvent.code`, e.g. `Digit1`, whatever the
+   * layout or Shift gives). Mapped keys don't scroll the page. Keys the play
+   * page's own controls need (typing, Space/Enter on any button, including
+   * the game's own, anything in an open panel) are not passed to the game.
+   * `release` hears mapped keys being let go, for actions held down.
    */
   onKeys<Action extends string>(
     keyMap: Readonly<Record<string, Action>>,
     handler: (action: Action, event: KeyboardEvent) => void,
+    options?: {
+      readonly release?: (action: Action, event: KeyboardEvent) => void;
+    },
   ): () => void;
   /**
    * Mouse, touch and pen presses on `target`, all reported the same way. A
-   * press the browser cancels is reported as `up`. The browser's context
-   * menu (right-click, or a long touch on some phones) stays closed there.
+   * press the browser cancels is reported as `up`. With `blockContextMenu`,
+   * the browser's context menu (right-click, or a long touch on some
+   * phones) stays closed on `target`, for games that use the right button.
    */
-  onPointer(target: HTMLElement, handlers: PointerHandlers): () => void;
+  onPointer(
+    target: HTMLElement,
+    handlers: PointerHandlers,
+    options?: { readonly blockContextMenu?: boolean },
+  ): () => void;
 }
 
-/** A note's tone colour; `noise` is a hiss (pair it with `lowpass` for rumbles and taps). */
 export type SoundWave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise';
 
 /**

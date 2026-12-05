@@ -47,11 +47,7 @@ type Action =
   | 'notes'
   | 'undo'
   | 'redo'
-  | `digit-${number}`
-  | `note-${number}`;
-
-/** Shift + a digit, on a US keyboard, gives these keys. */
-const shifted = ['!', '@', '#', '$', '%', '^', '&'];
+  | `digit-${number}`;
 
 const keyMap: Readonly<Record<string, Action>> = {
   ArrowUp: 'up',
@@ -74,8 +70,13 @@ const keyMap: Readonly<Record<string, Action>> = {
       `digit-${String(i + 1)}`,
     ]),
   ),
+  // The digit keys by position too, so Shift + a digit (a note) works
+  // whatever character the keyboard layout gives it.
   ...Object.fromEntries(
-    shifted.map((key, i) => [key, `note-${String(i + 1)}`]),
+    Array.from({ length: 7 }, (_, i) => [
+      `Digit${String(i + 1)}`,
+      `digit-${String(i + 1)}`,
+    ]),
   ),
 };
 
@@ -495,16 +496,6 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   });
 
   ctx.input.onKeys(keyMap, (action, event) => {
-    const target = event.target;
-    if (
-      (event.key === ' ' || event.key === 'Enter') &&
-      target instanceof HTMLElement &&
-      ui.root.contains(target) &&
-      target.closest('button, summary')
-    ) {
-      (target.closest('button, summary') as HTMLElement).click();
-      return;
-    }
     ui.root.classList.add('mathdoku-keyboard');
     if (action === 'up') moveCursor(-1, 0);
     else if (action === 'down') moveCursor(1, 0);
@@ -519,8 +510,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     } else if (action === 'clear') {
       if (!isSolved(state)) apply(clear(state, cursor), 'clear');
     } else {
-      const [kind, digit] = action.split('-');
-      put(Number(digit), kind === 'note' || notesMode);
+      put(Number(action.slice('digit-'.length)), event.shiftKey || notesMode);
     }
   });
 

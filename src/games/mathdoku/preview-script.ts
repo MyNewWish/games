@@ -13,8 +13,8 @@ import type { PreviewScript } from '../../platform';
 export const previewScript: PreviewScript = async (driver) => {
   await driver.wait(300);
   const steps: string[] = [
-    '@',
-    '#',
+    'Shift+2',
+    'Shift+3',
     '2',
     'ArrowRight',
     '3',
