@@ -141,7 +141,7 @@ export interface GameModule {
 
 /**
  * Each game folder exports one of these as `manifest` from `manifest.ts`.
- * `id` must equal the folder name; it is also the URL slug (`/games/<id>/`).
+ * `id` must equal the folder name; it is also the URL slug (`/<id>/` under the site's base path).
  */
 export interface GameManifest {
   readonly id: string;

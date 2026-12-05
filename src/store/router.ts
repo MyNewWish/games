@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** The site's base path, e.g. `/games/` (from Vite's `base`). */
+/** The site's base path, e.g. `/` or `/games/` (from Vite's `base`). */
 export const basePath = import.meta.env.BASE_URL;
 
 export type Route =

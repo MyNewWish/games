@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Static, backend-less game platform published to GitHub Pages and served at mynewwish.com/games.
-React + strict TypeScript + Tailwind v4, built with Vite under the base path `/games/`.
+Static, backend-less game platform served at games.mynewwish.com (Azure Static Web Apps) and mirrored at mynewwish.com/games (GitHub Pages).
+React + strict TypeScript + Tailwind v4, built with Vite. The site is served from the root (`/`); the GitHub Pages build sets `BASE_PATH=/games/`. Code reads the base path from `import.meta.env.BASE_URL`, never hard-coded.
 Single-player only. No ads, no trackers, no accounts, no third-party requests.
 
 ## Repo map
@@ -12,6 +12,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 - `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
 - `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
 - `.claude/skills/` — project skills: `port-game` ports a game from a GitHub repo.
+- `public/staticwebapp.config.json` — Azure Static Web Apps config (serves `404.html` for unknown URLs).
 - `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`).
 - `docs/design/store-ux/` — approved store/play-page UX: screenshots, standalone `preview.html`, `tokens.json` (Tailwind theme source). Build UI to match it.
 - Product spec: GitHub issue #1; work is tracked as its sub-issues.
@@ -77,5 +78,5 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:`.
 - Work on a branch and open a PR into `main`; CI must pass. Commit directly to `main` only when the maintainer says so.
 - Merging to `main` does not deploy. To release, tag a commit on `main` and push the tag:
-  `git tag v0.1.0 && git push origin v0.1.0`. CI checks the tag is on `main`, then deploys to GitHub Pages.
-- Manual repo settings (maintainer): Pages source = "GitHub Actions"; `github-pages` environment allows deploys from tags `v*`; branch protection on `main` requiring CI.
+  `git tag v0.1.0 && git push origin v0.1.0`. CI checks the tag is on `main`, then deploys to Azure Static Web Apps and GitHub Pages.
+- Manual repo settings (maintainer): repo secret `AZURE_STATIC_WEB_APPS_API_TOKEN` (the Static Web App's deployment token); Pages source = "GitHub Actions"; `github-pages` environment allows deploys from tags `v*`; branch protection on `main` requiring CI.

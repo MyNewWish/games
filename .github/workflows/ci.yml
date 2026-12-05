@@ -1,7 +1,8 @@
 name: CI
 
-# Runs checks on every push and PR. Deploys to GitHub Pages only when a
-# `v*` tag is pushed that points at a commit on `main`.
+# Runs checks on every push and PR. When a `v*` tag is pushed that points at
+# a commit on `main`, deploys to Azure Static Web Apps (games.mynewwish.com,
+# served at the root) and to GitHub Pages (mynewwish.com/games).
 on:
   push:
   pull_request:
@@ -35,9 +36,37 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: azure-site
+          path: dist
+          include-hidden-files: true
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Build for GitHub Pages (under /games/)
+        run: pnpm build
+        env:
+          BASE_PATH: /games/
+      - if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy-azure:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: azure-site
+          path: dist
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          skip_app_build: true
+          skip_api_build: true
 
   deploy:
     if: startsWith(github.ref, 'refs/tags/v')

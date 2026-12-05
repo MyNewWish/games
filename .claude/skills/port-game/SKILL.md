@@ -50,7 +50,7 @@ Create `src/games/<id>/` (`<id>` in kebab-case; it is the URL slug). Rewrite in 
 
 Sit Cat (`src/games/sit-cat/`) is the reference layout.
 
-Done when: `pnpm typecheck` and `pnpm lint` pass and the game runs in `pnpm dev` at `/games/<id>/`.
+Done when: `pnpm typecheck` and `pnpm lint` pass and the game runs in `pnpm dev` at `/<id>/`.
 
 ## 5. Unit tests
 
@@ -80,7 +80,7 @@ Done when: the script prints no warnings (3–6 s, clip.webm ≤ ~300 KB) and th
 
 ## 8. Check in a browser
 
-Run `pnpm build`, then serve the build (`pnpm preview`) and open `/games/<id>/` at phone (375×812) and desktop sizes. Play it three times: touch only, keyboard only, mouse only. Check saved progress survives a reload, Restart works, Reset progress clears it, and the network panel shows no request to another origin. On the store, check the card's preview.
+Run `pnpm build`, then serve the build (`pnpm preview`) and open `/<id>/` at phone (375×812) and desktop sizes. Play it three times: touch only, keyboard only, mouse only. Check saved progress survives a reload, Restart works, Reset progress clears it, and the network panel shows no request to another origin. On the store, check the card's preview.
 
 To reach a win or loss quickly, seed a near-finished saved game: in the page, write it to `localStorage` under `games:<id>:<key>` (the platform's prefix), reload, and make the finishing move with each input method.
 
