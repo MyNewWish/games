@@ -31,7 +31,9 @@ pnpm license-gate <scratch>/<repo-name>
 
 Then read the license files yourself: the gate reads only the repo's top folder. Check for sub-licenses (vendored code, `assets/`, fonts, sounds, a README that restricts art). Any asset whose license is unclear: ask, or plan to make our own. Bundled web fonts often ship without their license file (2048's Clear Sans did); use the system font stack instead.
 
-Done when: the verdict is PROCEED (or the maintainer said yes), and every asset is either clearly licensed or on the make-our-own list.
+Sound files get their own verdict: list each one with its license. Sounds often come from sample sites under terms different from the code's, so a sound is keepable only when a license file or credit names its permissive terms; keep that file (or the credit, as `SOUNDS.md`) beside the sounds in the game folder. Any other sound: ask, or put it on the make-our-own list to synthesize in code (step 4).
+
+Done when: the verdict is PROCEED (or the maintainer said yes), and every asset, each sound file included, is either clearly licensed or on the make-our-own list.
 
 ## 3. Inventory and strip
 
@@ -47,6 +49,11 @@ Create `src/games/<id>/` (`<id>` in kebab-case; it is the URL slug). Rewrite in 
 - `game.ts`: exports `mount(container, ctx)` from the game contract (`src/platform/game-contract.ts`); renders the game, wires input, returns `unmount`/`restart` (and `pause`/`resume` if the game has time in it). The preview harness loads this exact file name. Keys pressed inside the game always reach `ctx.input.onKeys`, so when the game has its own buttons (Try again, Keep going), leave Space and Enter unmapped and the focused button presses natively; focus the button when it appears.
 - `manifest.ts`: see step 6. `load: () => import('./game')`.
 - Follow AGENTS.md Game rules (storage, input kit, three input methods, self-hosted assets, prefixed CSS). Import each kept asset from the game folder so Vite bundles it.
+- Sound, on one of two paths (how to play it: AGENTS.md, Game rules):
+  - **Licensed original files**, when step 2 kept them: copy them into the game folder and play them as files.
+  - **Synthesized in code**, when the original has no sounds or their license is unclear: write a `sounds.ts` of effects built from notes, as Sit Cat's `sounds.ts` does (the 2048 port took this path).
+
+  Give each event the original sounded its own effect; with no original sounds, each main player action and each end state (win, loss).
 
 Sit Cat (`src/games/sit-cat/`) is the reference layout.
 
@@ -82,19 +89,20 @@ Done when: the script prints no warnings (3–6 s, clip.webm ≤ ~300 KB) and th
 
 ## 8. Check in a browser
 
-Run `pnpm build`, then serve the build (`pnpm preview`) and open `/<id>/` at phone (375×812) and desktop sizes. Play it three times: touch only, keyboard only, mouse only. Check saved progress survives a reload, Restart works, Reset progress clears it, and the network panel shows no request to another origin. On the store, check the card's preview.
+Run `pnpm build`, then serve the build (`pnpm preview`) and open `/<id>/` at phone (375×812) and desktop sizes. Play it three times: touch only, keyboard only, mouse only. Check each sound plays at its event and the play bar's mute silences it, saved progress survives a reload, Restart works, Reset progress clears it, and the network panel shows no request to another origin. On the store, check the card's preview.
 
 To reach a win or loss quickly, seed a near-finished saved game: in the page, write it to `localStorage` under `games:<id>:<key>` (the platform's prefix), reload, and make the finishing move with each input method.
 
 The in-app browser pane may report `prefers-reduced-motion`, and then the store shows posters only, by design. In that case, check that the built clip files load (status 200, a `video/*` type) rather than watching the card play.
 
-Done when: each input method plays the game to an end (win, loss or a natural stop) at both sizes, with no console errors.
+Done when: each input method plays the game to an end (win, loss or a natural stop) at both sizes, with sound, and no console errors.
 
 ## Definition of done
 
 - [ ] AGENTS.md definition of done passes.
 - [ ] Browser check (step 8) done at phone and desktop sizes with touch, keyboard and mouse.
+- [ ] Sound plays and mute silences it.
 - [ ] Manifest credit (author, source URL, license) filled in; original LICENSE in the game folder.
 - [ ] `preview/clip.webm`, `preview/clip.mp4` and `preview/poster.webp` recorded from our port and used by the manifest.
 - [ ] Nothing loads from another origin; ads, trackers and backend features gone.
-- [ ] PR description lists the source commit, the license verdict, what was dropped, and any asset made anew.
+- [ ] PR description lists the source commit, the license verdict, what was dropped, and any asset made anew (synthesized sounds included).
