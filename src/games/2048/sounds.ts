@@ -1,4 +1,4 @@
-import type { SoundEffect, SoundNote } from '../../platform';
+import type { SoundNote } from '../../platform';
 import type { GameState } from './rules';
 
 /** A soft swoosh as the tiles slide. */
@@ -71,7 +71,7 @@ function biggestMerge(state: GameState): number {
 export function moveSound(
   before: GameState,
   after: GameState,
-): SoundEffect | undefined {
+): readonly SoundNote[] | undefined {
   if (after === before) return undefined;
   const notes: SoundNote[] = [slide];
   const merged = biggestMerge(after);

@@ -20,6 +20,7 @@ export type {
   PointerKind,
   PointerPoint,
   SoundEffect,
+  SoundFile,
   SoundNote,
   SoundWave,
   StorageSchema,

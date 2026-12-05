@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SoundEffect } from '../platform';
 import { fakeAudio } from '../test/fake-audio';
@@ -8,6 +8,7 @@ import { renderApp } from '../test/render-app';
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const beep: SoundEffect = [{ frequency: 440, duration: 0.1 }];
@@ -214,5 +215,164 @@ describe('game sound', () => {
     ]);
 
     expect(audio.started()).toBe(1);
+  });
+});
+
+/**
+ * Serves fake sound files from this site: each file's bytes are its own name
+ * (see `fakeAudio`). Files named `missing…` answer 404.
+ */
+function serveFiles() {
+  const requested: string[] = [];
+  let release: (() => void) | undefined;
+  let hold = false;
+  const fetchFile = vi.fn((input: string) => {
+    const url = new URL(input, document.baseURI);
+    requested.push(url.pathname);
+    const name = url.pathname.split('/').at(-1) ?? '';
+    const respond = () =>
+      name.startsWith('missing')
+        ? new Response('', { status: 404 })
+        : new Response(name);
+    if (!hold) return Promise.resolve(respond());
+    return new Promise<Response>((resolve) => {
+      release = () => {
+        resolve(respond());
+      };
+    });
+  });
+  vi.stubGlobal('fetch', fetchFile);
+  return {
+    requested,
+    /** Holds responses until `release` is called. */
+    holdResponses() {
+      hold = true;
+    },
+    release() {
+      release?.();
+    },
+  };
+}
+
+async function openSoundGame(audio: ReturnType<typeof fakeAudio>) {
+  const game = fakeGame('sit-cat', 'Sit Cat');
+  const view = renderApp([game.manifest], { audio: audio.factory });
+  await openGame(view.user, 'Sit Cat');
+  return { ...view, sound: lastContext(game).sound };
+}
+
+describe('game sound files', () => {
+  it('plays a preloaded sound file from the site', async () => {
+    const files = serveFiles();
+    const audio = fakeAudio();
+    const { sound } = await openSoundGame(audio);
+
+    sound.preload([{ file: '/games/assets/meow.mp3' }]);
+    await waitFor(() => {
+      expect(audio.decoded()).toBe(1);
+    });
+    sound.play([{ file: '/games/assets/meow.mp3' }]);
+
+    expect(audio.filesPlayed()).toEqual(['meow.mp3']);
+    expect(files.requested).toEqual(['/games/assets/meow.mp3']);
+  });
+
+  it('loads a file on its first play, and fetches it only once', async () => {
+    const files = serveFiles();
+    const audio = fakeAudio();
+    const { sound } = await openSoundGame(audio);
+
+    sound.play([{ file: 'assets/purr.ogg', volume: 0.5 }]);
+    await waitFor(() => {
+      expect(audio.filesPlayed()).toEqual(['purr.ogg']);
+    });
+    sound.play([
+      { file: 'assets/purr.ogg' },
+      { frequency: 440, duration: 0.1 },
+    ]);
+
+    expect(audio.filesPlayed()).toEqual(['purr.ogg', 'purr.ogg']);
+    expect(audio.started()).toBe(3);
+    expect(files.requested).toHaveLength(1);
+  });
+
+  it('skips a file that arrives too late instead of playing it late', async () => {
+    const files = serveFiles();
+    files.holdResponses();
+    const audio = fakeAudio();
+    const { sound } = await openSoundGame(audio);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+
+    sound.play([{ file: '/games/assets/slow.mp3' }]);
+    now.mockReturnValue(2_000);
+    files.release();
+    await waitFor(() => {
+      expect(audio.decoded()).toBe(1);
+    });
+
+    expect(audio.filesPlayed()).toEqual([]);
+    sound.play([{ file: '/games/assets/slow.mp3' }]);
+    expect(audio.filesPlayed()).toEqual(['slow.mp3']);
+  });
+
+  it('does not play a file that finishes loading after the player mutes', async () => {
+    const files = serveFiles();
+    files.holdResponses();
+    const audio = fakeAudio();
+    const { sound, user } = await openSoundGame(audio);
+
+    sound.play([{ file: '/games/assets/meow.mp3' }]);
+    await user.click(muteButton());
+    files.release();
+    await waitFor(() => {
+      expect(audio.decoded()).toBe(1);
+    });
+
+    expect(audio.filesPlayed()).toEqual([]);
+  });
+
+  it('refuses sound files from other sites', async () => {
+    const files = serveFiles();
+    const audio = fakeAudio();
+    const { sound } = await openSoundGame(audio);
+
+    sound.preload([{ file: 'https://cdn.example.com/meow.mp3' }]);
+    sound.play([{ file: 'https://cdn.example.com/meow.mp3' }]);
+
+    expect(files.requested).toEqual([]);
+    expect(audio.started()).toBe(0);
+  });
+
+  it('keeps playing when a file is missing or cannot be decoded', async () => {
+    serveFiles();
+    const audio = fakeAudio();
+    const { sound } = await openSoundGame(audio);
+
+    expect(() => {
+      sound.play([
+        { file: '/games/assets/missing.mp3' },
+        { file: '/games/assets/bad.mp3' },
+        { frequency: 440, duration: 0.1 },
+      ]);
+    }).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(audio.filesPlayed()).toEqual([]);
+    expect(audio.started()).toBe(1);
+  });
+
+  it('stops a playing file when the player leaves the game', async () => {
+    serveFiles();
+    const audio = fakeAudio();
+    const { sound, user } = await openSoundGame(audio);
+    sound.preload([{ file: '/games/assets/song.mp3' }]);
+    await waitFor(() => {
+      expect(audio.decoded()).toBe(1);
+    });
+    sound.play([{ file: '/games/assets/song.mp3' }]);
+
+    await backToStore(user);
+
+    expect(audio.cut()).toBe(1);
   });
 });

@@ -1,4 +1,9 @@
-import type { GameSound, SoundEffect, SoundNote } from './game-contract';
+import type {
+  GameSound,
+  SoundEffect,
+  SoundFile,
+  SoundNote,
+} from './game-contract';
 import type { SafeStorage } from './safe-storage';
 import { PLATFORM_PREFIX } from './game-storage';
 
@@ -15,6 +20,7 @@ export type AudioBackend = Pick<
   | 'createBiquadFilter'
   | 'createBuffer'
   | 'createBufferSource'
+  | 'decodeAudioData'
 >;
 
 /** Makes the audio backend, or `undefined` where the browser has none. */
@@ -42,6 +48,32 @@ const MIN_FREQUENCY = 20;
 const MAX_FREQUENCY = 20_000;
 const MAX_DURATION = 5;
 const QUIET = 0.0001;
+/** A sound file still loading after this long is skipped, not played late. */
+const MAX_FILE_WAIT_MS = 500;
+
+/** A sound file being fetched and decoded, or done. */
+type Clip = {
+  buffer?: AudioBuffer;
+  failed: boolean;
+  readonly ready: Promise<void>;
+};
+
+const isFile = (note: SoundNote | SoundFile): note is SoundFile =>
+  'file' in note;
+
+/** Only this site's own files (or inlined `data:` / `blob:` URLs) may play. */
+function isOwnUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url, document.baseURI);
+    return (
+      parsed.protocol === 'data:' ||
+      parsed.protocol === 'blob:' ||
+      parsed.origin === window.location.origin
+    );
+  } catch {
+    return false;
+  }
+}
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -83,6 +115,7 @@ export function createSoundEngine(
   let audio: { backend: AudioBackend; master: GainNode } | undefined;
   let audioFailed = false;
   let noise: AudioBuffer | undefined;
+  const clips = new Map<string, Clip>();
   const channels = new Set<Set<Voice>>();
 
   /** Creates the audio context on first use; browsers allow it after a tap or key press. */
@@ -201,6 +234,95 @@ export function createSoundEngine(
     source.stop(end + 0.02);
   };
 
+  /** Fetches and decodes a sound file once; later calls share the result. */
+  const loadClip = (backend: AudioBackend, url: string): Clip => {
+    const known = clips.get(url);
+    if (known) return known;
+    if (!isOwnUrl(url)) {
+      const refused: Clip = { failed: true, ready: Promise.resolve() };
+      clips.set(url, refused);
+      return refused;
+    }
+    const clip: Clip = {
+      failed: false,
+      ready: fetch(url)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+          return response.arrayBuffer();
+        })
+        .then((data) => backend.decodeAudioData(data))
+        .then((buffer) => {
+          clip.buffer = buffer;
+        })
+        .catch(() => {
+          // Missing or undecodable: the game plays on without this sound.
+          clip.failed = true;
+        }),
+    };
+    clips.set(url, clip);
+    return clip;
+  };
+
+  const startFile = (
+    backend: AudioBackend,
+    master: GainNode,
+    buffer: AudioBuffer,
+    note: SoundFile,
+    voices: Set<Voice>,
+  ) => {
+    const volume = clamp(finite(note.volume, 1), 0, 1);
+    if (volume <= 0) return;
+    const source = backend.createBufferSource();
+    source.buffer = buffer;
+    const gain = backend.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(master);
+    const voice: Voice = {
+      stop: () => {
+        voices.delete(voice);
+        try {
+          source.stop();
+        } catch {
+          // Already stopped.
+        }
+        gain.disconnect();
+      },
+    };
+    voices.add(voice);
+    source.onended = () => {
+      voices.delete(voice);
+      gain.disconnect();
+    };
+    source.start(backend.currentTime + clamp(finite(note.delay, 0), 0, 10));
+  };
+
+  /** Plays a sound file now if it is loaded, or when it arrives if that is soon. */
+  const playFile = (
+    backend: AudioBackend,
+    master: GainNode,
+    note: SoundFile,
+    voices: Set<Voice>,
+    stillWanted: () => boolean,
+  ) => {
+    const clip = loadClip(backend, note.file);
+    if (clip.buffer) {
+      startFile(backend, master, clip.buffer, note, voices);
+      return;
+    }
+    if (clip.failed) return;
+    const asked = Date.now();
+    void clip.ready.then(() => {
+      if (
+        clip.buffer &&
+        Date.now() - asked <= MAX_FILE_WAIT_MS &&
+        stillWanted()
+      ) {
+        startFile(backend, master, clip.buffer, note, voices);
+      }
+    });
+  };
+
   const stopAll = (voices: Set<Voice>) => {
     for (const voice of [...voices]) voice.stop();
   };
@@ -238,21 +360,33 @@ export function createSoundEngine(
       const voices = new Set<Voice>();
       let open = true;
       channels.add(voices);
+      const canPlay = () =>
+        open && !muted && document.visibilityState !== 'hidden';
       return {
         sound: {
           play(effect: SoundEffect) {
-            if (!open || muted || document.visibilityState === 'hidden') {
-              return;
-            }
+            if (!canPlay()) return;
             const ready = ensureAudio();
             if (!ready) return;
             wake(ready.backend);
             for (const note of effect) {
               try {
-                playNote(ready.backend, ready.master, note, voices);
+                if (isFile(note)) {
+                  playFile(ready.backend, ready.master, note, voices, canPlay);
+                } else {
+                  playNote(ready.backend, ready.master, note, voices);
+                }
               } catch {
                 // A bad note never breaks the game.
               }
+            }
+          },
+          preload(effect: SoundEffect) {
+            if (!open) return;
+            const ready = ensureAudio();
+            if (!ready) return;
+            for (const note of effect) {
+              if (isFile(note)) loadClip(ready.backend, note.file);
             }
           },
         },
