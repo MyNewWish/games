@@ -7,7 +7,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 ## Repo map
 
 - `src/store/` — the store UI (game list, search, play page).
-- `src/platform/` — the platform used by games. `src/platform/index.ts` is the **only** entry point games may import; the store runs games through `src/platform/host.ts` (storage and input set-up).
+- `src/platform/` — the platform used by games. `src/platform/index.ts` is the **only** entry point games may import; the store runs games through `src/platform/host.ts` (storage, input and sound set-up).
 - `src/games/<id>/` — one folder per game: `manifest.ts`, `rules.ts`, `game.ts` (exports `mount`), tests, `preview-script.ts` + `preview/` (store clip and poster), LICENSE (for ports). Sit Cat is the reference.
 - `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
 - `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
@@ -50,6 +50,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - A game imports only its own files, `src/platform` (the public entry), or npm packages.
   Enforced by the `local/game-boundaries` lint rule.
 - Games never touch `localStorage`, `sessionStorage` or `indexedDB` directly (lint-enforced); use the platform's game storage (`ctx.storage`).
+- Every game has sound, and plays it only through `ctx.sound` (never `new Audio()`, `AudioContext` or `<audio>`). The platform owns the site-wide mute in the play bar and stops sound on unmount and hidden tabs, so games never check for mute. Sit Cat's `sounds.ts` shows sound effects synthesized in code; keep them out of the rules module.
 - Prefer the platform input kit (`ctx.input`: swipes, key mapping, unified pointer) over raw listeners; its listeners are removed on unmount.
 - No network requests to other origins: no CDNs, external fonts, analytics or ads. Self-host assets. (Not lint-enforced; reviewers check.)
 - Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.

@@ -8,6 +8,7 @@ import {
   createGameStorage,
   createInputKit,
   createSafeStorage,
+  createSoundEngine,
 } from '../platform/host';
 import '../index.css';
 
@@ -49,6 +50,8 @@ async function start() {
     gameId: id,
     storage: createGameStorage(storage, id, module.storage),
     input: createInputKit(container).kit,
+    // Store clips are silent.
+    sound: createSoundEngine(storage, () => undefined).channel().sound,
   });
   container.focus({ preventScroll: true });
 }

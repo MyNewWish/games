@@ -11,6 +11,7 @@ import {
   createGameStorage,
   createInputKit,
   type SafeStorage,
+  type SoundEngine,
 } from '../platform/host';
 import { strings } from '../strings';
 import { AboutPanel } from './about-panel';
@@ -21,6 +22,8 @@ import {
   ExitFullscreenIcon,
   FullscreenIcon,
   RestartIcon,
+  SoundOffIcon,
+  SoundOnIcon,
 } from './icons';
 import { recordPlay } from './recently-played';
 import { ResetDialog } from './reset-dialog';
@@ -78,6 +81,7 @@ function BarButton({
 function useMountedGame(
   game: GameManifest,
   storage: SafeStorage,
+  sound: SoundEngine,
   containerRef: React.RefObject<HTMLDivElement | null>,
 ) {
   const instanceRef = useRef<GameInstance | null>(null);
@@ -89,6 +93,7 @@ function useMountedGame(
     if (!container) return;
     let cancelled = false;
     const input = createInputKit(container);
+    const channel = sound.channel();
 
     game
       .load()
@@ -98,6 +103,7 @@ function useMountedGame(
           gameId: game.id,
           storage: createGameStorage(storage, game.id, module.storage),
           input: input.kit,
+          sound: channel.sound,
         });
         setStatus('ready');
         recordPlay(storage, game.id);
@@ -112,9 +118,10 @@ function useMountedGame(
       instanceRef.current?.unmount();
       instanceRef.current = null;
       input.dispose();
+      channel.dispose();
       container.replaceChildren();
     };
-  }, [game, storage, containerRef, mountCount]);
+  }, [game, storage, sound, containerRef, mountCount]);
 
   // Pause while the tab or app is in the background; resume only what we paused.
   useEffect(() => {
@@ -152,18 +159,22 @@ function useMountedGame(
 export function PlayPage({
   game,
   storage,
+  sound,
 }: {
   game: GameManifest;
   storage: SafeStorage;
+  sound: SoundEngine;
 }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const aboutRef = useRef<HTMLButtonElement>(null);
   const [overlay, setOverlay] = useState<Overlay>('none');
   const [rotateDismissed, setRotateDismissed] = useState(false);
+  const [muted, setMuted] = useState(sound.muted);
   const { instanceRef, status, resetAndRemount } = useMountedGame(
     game,
     storage,
+    sound,
     containerRef,
   );
   const fullscreen = useFullscreen(pageRef);
@@ -226,6 +237,15 @@ export function PlayPage({
           icon={<RestartIcon />}
           disabled={status !== 'ready'}
           onClick={restart}
+        />
+        <BarButton
+          label={strings.mute}
+          icon={muted ? <SoundOffIcon /> : <SoundOnIcon />}
+          pressed={muted}
+          onClick={() => {
+            sound.setMuted(!muted);
+            setMuted(!muted);
+          }}
         />
         <BarButton
           label={strings.about}

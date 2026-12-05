@@ -1,5 +1,6 @@
 import type { GameContext, GameInstance } from '../../platform';
 import { pet, startState, type Reaction, type SitCatState } from './rules';
+import { reactionSounds } from './sounds';
 import './sit-cat.css';
 
 const PETS_KEY = 'pets';
@@ -101,6 +102,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const petCat = () => {
     state = pet(state, Math.random);
     ctx.storage.set(PETS_KEY, state.pets);
+    if (state.reaction) ctx.sound.play(reactionSounds[state.reaction]);
     show();
   };
 

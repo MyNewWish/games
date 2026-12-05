@@ -41,6 +41,7 @@ export const strings = {
         : `Played ${String(days)} days ago`,
 
   // Play page: top bar
+  mute: 'Mute',
   about: 'About',
   fullscreen: 'Fullscreen',
 
