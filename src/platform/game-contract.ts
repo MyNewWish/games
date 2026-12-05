@@ -117,11 +117,48 @@ export interface InputKit {
   onPointer(target: HTMLElement, handlers: PointerHandlers): () => void;
 }
 
+/** A note's tone colour; `noise` is a hiss (pair it with `lowpass` for rumbles and taps). */
+export type SoundWave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise';
+
+/**
+ * One note of a sound effect synthesized in code. Times are in seconds.
+ * Out-of-range values are clamped; a bad note is skipped, never thrown.
+ */
+export interface SoundNote {
+  /** Pitch in Hz at the start (default 440). Ignored for `noise`. */
+  readonly frequency?: number;
+  /** Pitch in Hz at the end; the note slides there. Ignored for `noise`. */
+  readonly endFrequency?: number;
+  readonly duration: number;
+  /** Default `sine`. */
+  readonly wave?: SoundWave;
+  /** 0–1, default 1. The platform's master volume sits on top. */
+  readonly volume?: number;
+  /** Seconds after `play` to start, for sequences (default 0). */
+  readonly delay?: number;
+  /** Cuts frequencies above this many Hz, for softer sounds. */
+  readonly lowpass?: number;
+}
+
+/** A short sound effect: notes played together (use `delay` to sequence them). */
+export type SoundEffect = readonly SoundNote[];
+
+/**
+ * A game's sound. The platform owns the audio: one shared engine and the
+ * site-wide mute in the play bar. `play` does nothing while muted, while the
+ * tab is hidden or after the game unmounts, so games never check any of that.
+ * Browsers keep audio silent until the player's first tap or key press.
+ */
+export interface GameSound {
+  play(effect: SoundEffect): void;
+}
+
 /** Services the platform hands a game when it mounts. */
 export interface GameContext {
   readonly gameId: string;
   readonly storage: GameStorage;
   readonly input: InputKit;
+  readonly sound: GameSound;
 }
 
 /** A running game. The play page calls these; pause/resume are optional. */
