@@ -9,6 +9,7 @@ import {
   type Direction,
   type GameState,
 } from './rules';
+import { moveSound } from './sounds';
 import './game-2048.css';
 
 const GAME_KEY = 'game';
@@ -202,7 +203,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   const moveTiles = (direction: Direction) => {
     if (isFinished(state)) return;
+    const before = state;
     update(move(state, direction, Math.random), true);
+    const sound = moveSound(before, state);
+    if (sound) ctx.sound.play(sound);
   };
 
   const startOver = () => {
