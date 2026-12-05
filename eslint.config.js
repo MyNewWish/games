@@ -6,11 +6,13 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { gameBoundaries } from './eslint/rules/game-boundaries.js';
+import { gameNoDirectAudio } from './eslint/rules/game-no-direct-audio.js';
 import { kebabCaseFilename } from './eslint/rules/kebab-case-filename.js';
 
 const local = {
   rules: {
     'game-boundaries': gameBoundaries,
+    'game-no-direct-audio': gameNoDirectAudio,
     'kebab-case-filename': kebabCaseFilename,
   },
 };
@@ -54,6 +56,7 @@ export default defineConfig([
     files: ['src/games/**/*.{js,jsx,ts,tsx}'],
     rules: {
       'local/game-boundaries': 'error',
+      'local/game-no-direct-audio': 'error',
       'no-restricted-globals': [
         'error',
         ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({

@@ -10,7 +10,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 - `src/platform/` — the platform used by games. `src/platform/index.ts` is the **only** entry point games may import; the store runs games through `src/platform/host.ts` (storage, input and sound set-up).
 - `src/games/<id>/` — one folder per game: `manifest.ts`, `rules.ts`, `game.ts` (exports `mount`), tests, `preview-script.ts` + `preview/` (store clip and poster), LICENSE (for ports). Sit Cat is the reference.
 - `src/strings.ts` — all user-facing store text (English only for now; keep it here for future i18n).
-- `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
+- `eslint/rules/` — local lint rules (game boundaries, no direct audio in games, kebab-case file names).
 - `.claude/skills/` — project skills: `port-game` ports a game from a GitHub repo.
 - `public/staticwebapp.config.json` — Azure Static Web Apps config (serves `404.html` for unknown URLs).
 - `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`), `readme.ts` (regenerates the README's games table), `load-games.ts` (loads the game registry in Node).
@@ -50,7 +50,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - A game imports only its own files, `src/platform` (the public entry), or npm packages.
   Enforced by the `local/game-boundaries` lint rule.
 - Games never touch `localStorage`, `sessionStorage` or `indexedDB` directly (lint-enforced); use the platform's game storage (`ctx.storage`).
-- Every game has sound, and plays it only through `ctx.sound` (never `new Audio()`, `AudioContext` or `<audio>`). The platform owns the site-wide mute in the play bar and stops sound on unmount and hidden tabs, so games never check for mute. Sit Cat's `sounds.ts` shows sound effects synthesized in code; keep them out of the rules module. A port that keeps licensed original sounds imports each file (Vite bundles it) and plays it as `{ file: url }` in an effect; call `ctx.sound.preload` on mount.
+- Every game has sound, and plays it only through `ctx.sound` (never `new Audio()`, `AudioContext` or `<audio>`; enforced by the `local/game-no-direct-audio` lint rule). The platform owns the site-wide mute in the play bar and stops sound on unmount and hidden tabs, so games never check for mute. Sit Cat's `sounds.ts` shows sound effects synthesized in code; keep them out of the rules module. A port that keeps licensed original sounds imports each file (Vite bundles it) and plays it as `{ file: url }` in an effect; call `ctx.sound.preload` on mount.
 - Prefer the platform input kit (`ctx.input`: swipes, key mapping, unified pointer) over raw listeners; its listeners are removed on unmount.
 - No network requests to other origins: no CDNs, external fonts, analytics or ads. Self-host assets. (Not lint-enforced; reviewers check.)
 - Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.
