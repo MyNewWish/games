@@ -1,43 +1,54 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { loadGames } from './scripts/load-games.ts';
+import { sitePages } from './src/tools/site-pages.ts';
+import { siteOrigin } from './src/tools/site.ts';
 
-const gamesDir = join(import.meta.dirname, 'src', 'games');
-
-/** Ids of every game folder that has a manifest (`src/games/<id>/manifest.ts`). */
-function gameIds(): string[] {
-  return readdirSync(gamesDir, { withFileTypes: true })
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        existsSync(join(gamesDir, entry.name, 'manifest.ts')),
-    )
-    .map((entry) => entry.name);
-}
+/** Marks where `index.html` gets each page's title, description and share tags. */
+const PAGE_HEAD = '<!--page-head-->';
 
 /**
- * Both hosts serve static files only, so each game gets its own copy of the
- * app's `index.html` at `<id>/index.html` (deep links like `/2048/` load
- * directly), and `404.html` lets unknown URLs show the in-app not-found page.
+ * Both hosts serve static files only, so the build writes one HTML file per
+ * page: the store, `<id>/index.html` per game (deep links like `/2048/` load
+ * directly) and `404.html` (unknown URLs show the in-app not-found page).
+ * Each gets its own head, so search engines and link previews see the right
+ * title and description without running the app.
  */
-function gamePages(): Plugin {
+function sitePagesPlugin(): Plugin {
+  let root = '';
   let outDir = '';
   return {
-    name: 'game-pages',
-    apply: 'build',
+    name: 'site-pages',
     configResolved(config) {
+      root = config.root;
       outDir = resolve(config.root, config.build.outDir);
     },
-    writeBundle() {
-      const index = join(outDir, 'index.html');
-      for (const id of gameIds()) {
-        mkdirSync(join(outDir, id), { recursive: true });
-        copyFileSync(index, join(outDir, id, 'index.html'));
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        // The dev server has no per-page files; show the store's head.
+        if (context.server === undefined) return html;
+        const store = sitePages([], siteOrigin).find(
+          (page) => page.file === 'index.html',
+        );
+        return html.replace(PAGE_HEAD, store?.head ?? '');
+      },
+    },
+    async writeBundle() {
+      const template = readFileSync(join(outDir, 'index.html'), 'utf8');
+      if (!template.includes(PAGE_HEAD)) {
+        throw new Error(`index.html is missing the ${PAGE_HEAD} marker`);
       }
-      copyFileSync(index, join(outDir, '404.html'));
+      const games = await loadGames(root);
+      for (const page of sitePages(games, siteOrigin)) {
+        const file = join(outDir, page.file);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, template.replace(PAGE_HEAD, page.head));
+      }
     },
   };
 }
@@ -50,7 +61,7 @@ const base = process.env['BASE_PATH'] ?? '/';
 
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), gamePages()],
+  plugins: [react(), tailwindcss(), sitePagesPlugin()],
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

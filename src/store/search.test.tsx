@@ -125,6 +125,10 @@ describe('keyboard', () => {
 
     await user.tab(); // wordmark
     await user.tab();
+    expect(
+      screen.getByRole('link', { name: 'Source on GitHub' }),
+    ).toHaveFocus();
+    await user.tab();
     expect(searchBox()).toHaveFocus();
     await user.keyboard('2048');
     await user.tab();

@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { strings } from '../strings';
 import { AppLink } from './app-link';
-import { PadIcon } from './icons';
+import { GitHubIcon, PadIcon } from './icons';
 
-/** Store header with the wordmark, and the search box on wider screens. */
+const repoUrl = 'https://github.com/MyNewWish/games';
+
+/** Store header with the wordmark, the search box on wider screens and a link to the source. */
 export function SiteHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="border-b border-line bg-surface">
@@ -17,7 +19,17 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
           </span>
           {strings.brand}
         </AppLink>
-        {children}
+        <div className="flex items-center gap-2">
+          {children}
+          <a
+            href={repoUrl}
+            aria-label={strings.sourceOnGitHub}
+            title={strings.sourceOnGitHub}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink"
+          >
+            <GitHubIcon size={22} />
+          </a>
+        </div>
       </div>
     </header>
   );

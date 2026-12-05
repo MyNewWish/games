@@ -13,7 +13,8 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 - `eslint/rules/` — local lint rules (game boundaries, kebab-case file names).
 - `.claude/skills/` — project skills: `port-game` ports a game from a GitHub repo.
 - `public/staticwebapp.config.json` — Azure Static Web Apps config (serves `404.html` for unknown URLs).
-- `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`).
+- `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`), `readme.ts` (regenerates the README's games table), `load-games.ts` (loads the game registry in Node).
+- `src/tools/` — build and tooling logic shared with `vite.config.ts` and `scripts/`: `site-pages.ts` (each built page's title, description, canonical and share tags), `readme-games.ts`, `site.ts` (main domain `games.mynewwish.com`).
 - `docs/design/store-ux/` — approved store/play-page UX: screenshots, standalone `preview.html`, `tokens.json` (Tailwind theme source). Build UI to match it.
 - Product spec: GitHub issue #1; work is tracked as its sub-issues.
 
@@ -28,6 +29,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 | Auto-format       | `pnpm format`            |
 | Typecheck         | `pnpm typecheck`         |
 | Production build  | `pnpm build`             |
+| README games list | `pnpm readme`            |
 
 Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 
@@ -41,7 +43,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - Named exports only (tool config files are the exception).
 - Kebab-case file names (`store-page.tsx`, `store-page.test.tsx`); lint checks JS/TS files.
 - Prettier formats everything (defaults + single quotes). Don't hand-format.
-- User-facing store text goes in `src/strings.ts`, not inline. Exception: `index.html` title and meta tags.
+- User-facing store text goes in `src/strings.ts`, not inline. That includes page titles and descriptions: the build writes them into each page's `<head>` (`src/tools/site-pages.ts`).
 
 ## Game rules
 

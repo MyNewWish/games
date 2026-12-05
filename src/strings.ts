@@ -3,6 +3,9 @@ const orientationNames = { portrait: 'portrait', landscape: 'landscape' };
 /** All user-facing store text lives here so it can be translated later. */
 export const strings = {
   brand: 'mynewwish games',
+  siteDescription:
+    'Free, ad-free single-player games that run in your browser.',
+  sourceOnGitHub: 'Source on GitHub',
   documentTitle: (page: string) => `${page} · mynewwish games`,
   tagSeparator: ' · ',
   storeTitle: 'Games',

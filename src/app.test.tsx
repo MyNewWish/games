@@ -31,6 +31,28 @@ describe('store', () => {
     ).toBeInTheDocument();
   });
 
+  it('links to the source code on GitHub from the header', () => {
+    render(<App games={[]} />);
+
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'Source on GitHub',
+      }),
+    ).toHaveAttribute('href', 'https://github.com/MyNewWish/games');
+  });
+
+  it('links to the source code on GitHub from the not-found page', () => {
+    openAt(`${base}no-such-game/`);
+
+    render(<App games={[]} />);
+
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'Source on GitHub',
+      }),
+    ).toHaveAttribute('href', 'https://github.com/MyNewWish/games');
+  });
+
   it('shows a card per registered game linking to its page', () => {
     const games = [fakeGame('sit-cat', 'Sit Cat'), fakeGame('2048', '2048')];
 

@@ -62,7 +62,9 @@ Done when: `pnpm vitest run src/games/<id>` passes and every rule the game has i
 
 In `manifest.ts`: title, description, tags, `controls` (one sentence each for touch, keyboard and mouse), `orientation`, `preview` (step 7), and `credit` with the original author, the source repo URL, and the license name from step 2. Copy the original LICENSE file (and any NOTICE) into `src/games/<id>/` unchanged.
 
-Done when: the registry test passes (`pnpm vitest run src/store/registry.test.ts`) and `src/games/<id>/LICENSE` exists.
+Then run `pnpm readme` to add the game to the README's games table (a test fails until you do).
+
+Done when: the registry test passes (`pnpm vitest run src/store/registry.test.ts`), the README lists the game, and `src/games/<id>/LICENSE` exists.
 
 ## 7. Record the preview
 
