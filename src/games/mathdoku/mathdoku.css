@@ -1,0 +1,285 @@
+/* Mathdoku. Every class starts with `mathdoku` so nothing leaks into the store. */
+
+.mathdoku {
+  --mathdoku-ink: #2a2440;
+  --mathdoku-paper: #fffdf8;
+  --mathdoku-thin: #d8d2e4;
+  --mathdoku-accent: #6c4ee0;
+  --mathdoku-error: #cf2f3a;
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #efeaf7;
+  color: var(--mathdoku-ink);
+  font-family: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mathdoku-bar,
+.mathdoku-sizes,
+.mathdoku-tools,
+.mathdoku-digits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.mathdoku-button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 2px solid #cdc3e2;
+  border-radius: 999px;
+  background: var(--mathdoku-paper);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mathdoku-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mathdoku-button[aria-pressed='true'] {
+  border-color: var(--mathdoku-accent);
+  background: var(--mathdoku-accent);
+  color: #fff;
+}
+
+.mathdoku-button:focus-visible,
+.mathdoku-help summary:focus-visible {
+  outline: 3px solid #f0a020;
+  outline-offset: 2px;
+}
+
+.mathdoku-timer {
+  min-width: 52px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--mathdoku-ink);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mathdoku-help {
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mathdoku-help summary {
+  cursor: pointer;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mathdoku-help p {
+  margin: 6px 0 0;
+}
+
+.mathdoku-area {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mathdoku-grid {
+  --mathdoku-cell: 60px;
+
+  display: grid;
+  grid-template-columns: repeat(var(--mathdoku-n), var(--mathdoku-cell));
+  grid-auto-rows: var(--mathdoku-cell);
+  border: 2px solid var(--mathdoku-ink);
+  background: var(--mathdoku-paper);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.mathdoku-row {
+  display: contents;
+}
+
+.mathdoku-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid var(--mathdoku-thin);
+}
+
+.mathdoku-cell[data-edges~='top'] {
+  border-top: 2px solid var(--mathdoku-ink);
+}
+.mathdoku-cell[data-edges~='right'] {
+  border-right: 2px solid var(--mathdoku-ink);
+}
+.mathdoku-cell[data-edges~='bottom'] {
+  border-bottom: 2px solid var(--mathdoku-ink);
+}
+.mathdoku-cell[data-edges~='left'] {
+  border-left: 2px solid var(--mathdoku-ink);
+}
+
+.mathdoku-cell.mathdoku-related {
+  background: #f3effc;
+}
+
+.mathdoku-cell.mathdoku-same {
+  background: #e2d9fb;
+}
+
+.mathdoku-cell.mathdoku-cursor {
+  background: #d4c6fa;
+}
+
+.mathdoku-keyboard .mathdoku-cursor {
+  outline: 3px solid #f0a020;
+  outline-offset: -4px;
+}
+
+.mathdoku-label {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: max(10px, calc(var(--mathdoku-cell) * 0.2));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mathdoku-value {
+  font-size: calc(var(--mathdoku-cell) * 0.52);
+  font-weight: 600;
+  color: var(--mathdoku-accent);
+}
+
+.mathdoku-given .mathdoku-value {
+  color: var(--mathdoku-ink);
+  font-weight: 800;
+}
+
+.mathdoku-conflict .mathdoku-value {
+  color: var(--mathdoku-error);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.mathdoku-conflict::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mathdoku-error);
+}
+
+.mathdoku-broken .mathdoku-label {
+  color: var(--mathdoku-error);
+  text-decoration: line-through;
+}
+
+.mathdoku-cell-notes {
+  position: absolute;
+  inset: 22% 6% 6%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: max(8px, calc(var(--mathdoku-cell) * 0.17));
+  line-height: 1;
+  color: #6d6582;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mathdoku-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mathdoku-digit {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+.mathdoku[data-solved='true'] .mathdoku-pad {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.mathdoku[data-solved='true'] .mathdoku-grid {
+  animation: mathdoku-glow 700ms ease-out;
+}
+
+.mathdoku-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--mathdoku-ink);
+  color: #fff;
+}
+
+.mathdoku-message[hidden] {
+  display: none;
+}
+
+.mathdoku-message .mathdoku-button {
+  color: var(--mathdoku-ink);
+}
+
+.mathdoku-message-text {
+  margin: 0;
+  font-weight: 700;
+}
+
+.mathdoku-record {
+  margin: 0;
+  font-size: 13px;
+  color: #5e5674;
+}
+
+.mathdoku-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes mathdoku-glow {
+  50% {
+    box-shadow: 0 0 0 8px rgb(108 78 224 / 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mathdoku[data-solved='true'] .mathdoku-grid {
+    animation: none;
+  }
+}
