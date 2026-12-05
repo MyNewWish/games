@@ -50,7 +50,7 @@ Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 - A game imports only its own files, `src/platform` (the public entry), or npm packages.
   Enforced by the `local/game-boundaries` lint rule.
 - Games never touch `localStorage`, `sessionStorage` or `indexedDB` directly (lint-enforced); use the platform's game storage (`ctx.storage`).
-- Every game has sound, and plays it only through `ctx.sound` (never `new Audio()`, `AudioContext` or `<audio>`). The platform owns the site-wide mute in the play bar and stops sound on unmount and hidden tabs, so games never check for mute. Sit Cat's `sounds.ts` shows sound effects synthesized in code; keep them out of the rules module.
+- Every game has sound, and plays it only through `ctx.sound` (never `new Audio()`, `AudioContext` or `<audio>`). The platform owns the site-wide mute in the play bar and stops sound on unmount and hidden tabs, so games never check for mute. Sit Cat's `sounds.ts` shows sound effects synthesized in code; keep them out of the rules module. A port that keeps licensed original sounds imports each file (Vite bundles it) and plays it as `{ file: url }` in an effect; call `ctx.sound.preload` on mount.
 - Prefer the platform input kit (`ctx.input`: swipes, key mapping, unified pointer) over raw listeners; its listeners are removed on unmount.
 - No network requests to other origins: no CDNs, external fonts, analytics or ads. Self-host assets. (Not lint-enforced; reviewers check.)
 - Every game must be fully playable with **touch only**, **keyboard only** and **mouse only**.

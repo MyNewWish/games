@@ -140,8 +140,25 @@ export interface SoundNote {
   readonly lowpass?: number;
 }
 
-/** A short sound effect: notes played together (use `delay` to sequence them). */
-export type SoundEffect = readonly SoundNote[];
+/**
+ * A self-hosted audio file in a sound effect: a URL the game gets by
+ * importing the file (`import meow from './sounds/meow.mp3'`), so Vite bundles
+ * it with the site. Plays to its end. Only files from this site play; other
+ * origins are refused.
+ */
+export interface SoundFile {
+  readonly file: string;
+  /** 0–1, default 1. */
+  readonly volume?: number;
+  /** Seconds after `play` to start (default 0). */
+  readonly delay?: number;
+}
+
+/**
+ * A short sound effect: notes and sound files played together (use `delay`
+ * to sequence them).
+ */
+export type SoundEffect = readonly (SoundNote | SoundFile)[];
 
 /**
  * A game's sound. The platform owns the audio: one shared engine and the
@@ -151,6 +168,12 @@ export type SoundEffect = readonly SoundNote[];
  */
 export interface GameSound {
   play(effect: SoundEffect): void;
+  /**
+   * Fetches and decodes the effect's sound files now, so the first `play`
+   * doesn't wait. Optional: `play` loads files it hasn't seen, but skips a
+   * file that takes too long to arrive rather than play it late.
+   */
+  preload(effect: SoundEffect): void;
 }
 
 /** Services the platform hands a game when it mounts. */
