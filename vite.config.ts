@@ -19,9 +19,9 @@ function gameIds(): string[] {
 }
 
 /**
- * GitHub Pages serves static files only, so each game gets its own copy of
- * the app's `index.html` at `<id>/index.html` (deep links like `/games/2048/`
- * load directly), and `404.html` lets unknown URLs show the in-app not-found page.
+ * Both hosts serve static files only, so each game gets its own copy of the
+ * app's `index.html` at `<id>/index.html` (deep links like `/2048/` load
+ * directly), and `404.html` lets unknown URLs show the in-app not-found page.
  */
 function gamePages(): Plugin {
   let outDir = '';
@@ -42,8 +42,14 @@ function gamePages(): Plugin {
   };
 }
 
+/**
+ * Where the site is served. Defaults to the root (games.mynewwish.com on Azure
+ * Static Web Apps); the GitHub Pages build sets `BASE_PATH=/games/`.
+ */
+const base = process.env['BASE_PATH'] ?? '/';
+
 export default defineConfig({
-  base: '/games/',
+  base,
   plugins: [react(), tailwindcss(), gamePages()],
   test: {
     environment: 'jsdom',
