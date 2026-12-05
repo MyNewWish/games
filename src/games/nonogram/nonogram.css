@@ -1,0 +1,396 @@
+/* Nonogram. Every class starts with `nonogram` so nothing leaks into the store. */
+
+.nonogram {
+  --nonogram-ink: #24324a;
+  --nonogram-paper: #fbfaf6;
+  --nonogram-line: #c9cfd9;
+  --nonogram-accent: #e2763a;
+  --nonogram-fill: #2c3e63;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #f1ede4;
+  color: var(--nonogram-ink);
+  font-family: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nonogram-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 2px solid #cfc6b4;
+  border-radius: 999px;
+  background: var(--nonogram-paper);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nonogram-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nonogram-button[aria-pressed='true'] {
+  border-color: var(--nonogram-fill);
+  background: var(--nonogram-fill);
+  color: #fff;
+}
+
+.nonogram-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nonogram-button:focus-visible,
+.nonogram-tile:focus-visible,
+.nonogram-help summary:focus-visible {
+  outline: 3px solid var(--nonogram-accent);
+  outline-offset: 2px;
+}
+
+.nonogram-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* The puzzle list. */
+
+.nonogram-list {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 12px 16px 24px;
+  box-sizing: border-box;
+  touch-action: pan-y;
+}
+
+.nonogram-list[hidden],
+.nonogram-play[hidden] {
+  display: none;
+}
+
+.nonogram-help {
+  max-width: 640px;
+  margin: 0 auto 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.nonogram-help summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.nonogram-help p {
+  margin: 6px 0 0;
+}
+
+.nonogram-groups {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.nonogram-group-title {
+  margin: 16px 0 8px;
+  font-size: 17px;
+}
+
+.nonogram-group-title span {
+  color: #7d7565;
+  font-weight: 500;
+}
+
+.nonogram-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px;
+}
+
+.nonogram-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border: 2px solid #ddd5c5;
+  border-radius: 12px;
+  background: var(--nonogram-paper);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nonogram-tile[data-state='started'] {
+  border-color: var(--nonogram-accent);
+}
+
+.nonogram-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: #e8e2d5;
+  color: #a59c89;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.nonogram-tile[data-state='solved'] .nonogram-thumb {
+  background: #fff;
+}
+
+.nonogram-thumb svg {
+  width: 40px;
+  height: 40px;
+  fill: var(--nonogram-fill);
+}
+
+.nonogram-tile-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The board. */
+
+.nonogram-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 8px;
+  box-sizing: border-box;
+}
+
+.nonogram-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.nonogram-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.nonogram-title {
+  font-weight: 700;
+}
+
+.nonogram-timer {
+  min-width: 52px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--nonogram-ink);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.nonogram-area {
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nonogram-board {
+  --nonogram-cell: 30px;
+
+  display: grid;
+  grid-template-columns: auto calc(var(--nonogram-n) * var(--nonogram-cell));
+  grid-template-rows: auto calc(var(--nonogram-n) * var(--nonogram-cell));
+  font-size: calc(var(--nonogram-cell) * 0.5);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nonogram-col-clues {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--nonogram-n), var(--nonogram-cell));
+  align-items: end;
+}
+
+.nonogram-col-clues .nonogram-clue {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 3px;
+  line-height: 1.15;
+}
+
+.nonogram-row-clues {
+  grid-column: 1;
+  display: grid;
+  grid-template-rows: repeat(var(--nonogram-n), var(--nonogram-cell));
+}
+
+.nonogram-row-clues .nonogram-clue {
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35em;
+  padding-right: 5px;
+}
+
+.nonogram-clue {
+  display: flex;
+  border-radius: 4px;
+}
+
+.nonogram-clue.nonogram-focus-line {
+  background: #f8dfc8;
+}
+
+.nonogram-clue[data-status='done'] {
+  color: #a8a291;
+}
+
+.nonogram-clue[data-status='error'] {
+  background: #fbd9d3;
+  color: #c0291a;
+}
+
+.nonogram-cells {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--nonogram-n), var(--nonogram-cell));
+  grid-auto-rows: var(--nonogram-cell);
+  border: 2px solid var(--nonogram-ink);
+  box-sizing: content-box;
+  background: var(--nonogram-paper);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.nonogram-row {
+  display: contents;
+}
+
+.nonogram-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-right: 1px solid var(--nonogram-line);
+  border-bottom: 1px solid var(--nonogram-line);
+  color: #8b93a3;
+}
+
+.nonogram-cell.nonogram-edge-right {
+  border-right: 2px solid var(--nonogram-ink);
+}
+
+.nonogram-cell.nonogram-edge-bottom {
+  border-bottom: 2px solid var(--nonogram-ink);
+}
+
+.nonogram-cell.nonogram-focus-line {
+  background: #fbeee0;
+}
+
+.nonogram-cell[data-mark='filled'] {
+  background: var(--nonogram-fill);
+}
+
+.nonogram-cell svg {
+  width: 80%;
+  height: 80%;
+}
+
+.nonogram-keyboard .nonogram-cursor {
+  outline: 3px solid var(--nonogram-accent);
+  outline-offset: -3px;
+}
+
+.nonogram-play[data-solved='true'] .nonogram-cells {
+  cursor: default;
+}
+
+.nonogram-play[data-solved='true'] .nonogram-cell {
+  border-color: transparent;
+  background: var(--nonogram-paper);
+  transition: background 400ms;
+}
+
+.nonogram-play[data-solved='true'] .nonogram-cell[data-mark='filled'] {
+  background: var(--nonogram-fill);
+}
+
+.nonogram-play[data-solved='true'] .nonogram-clue {
+  background: none;
+  color: #c9c2b2;
+}
+
+.nonogram-play[data-solved='true'] .nonogram-cursor {
+  outline: none;
+}
+
+.nonogram-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgb(36 50 74 / 0.94);
+  color: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  animation: nonogram-pop 300ms ease-out;
+}
+
+.nonogram-message[hidden] {
+  display: none;
+}
+
+.nonogram-message .nonogram-button {
+  color: var(--nonogram-ink);
+}
+
+.nonogram-message-text {
+  margin: 0;
+  font-weight: 700;
+}
+
+.nonogram-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes nonogram-pop {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nonogram-message {
+    animation: none;
+  }
+
+  .nonogram-play[data-solved='true'] .nonogram-cell {
+    transition: none;
+  }
+}
