@@ -44,7 +44,7 @@ tester.run('local/game-no-direct-audio', gameNoDirectAudio, {
     { filename: '/repo/src/games/index.ts', code: 'new Audio();' },
   ],
   invalid: [
-    ...[
+    .../** @type {[string, string][]} */ ([
       ["new Audio('meow.mp3');", 'directAudio'],
       ['new AudioContext();', 'directAudio'],
       ['new webkitAudioContext();', 'directAudio'],
@@ -59,7 +59,7 @@ tester.run('local/game-no-direct-audio', gameNoDirectAudio, {
       ],
       ['root.innerHTML = \'<audio src="a.mp3"></audio>\';', 'audioElement'],
       ['root.innerHTML = `<div><audio autoplay></div>`;', 'audioElement'],
-    ].map(([code, messageId]) => ({
+    ]).map(([code, messageId]) => ({
       filename: game,
       code,
       errors: [{ messageId }],

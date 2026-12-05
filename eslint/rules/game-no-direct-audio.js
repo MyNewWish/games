@@ -128,9 +128,14 @@ export const gameNoDirectAudio = {
       TemplateElement(node) {
         checkHtml(node.value.cooked ?? node.value.raw, node);
       },
-      /** @param {{ name: { type: string, name?: string } } & import('estree').Node} node */
+      /** @param {import('eslint').Rule.Node} node */
       JSXOpeningElement(node) {
-        if (node.name.type === 'JSXIdentifier' && node.name.name === 'audio') {
+        // JSX nodes aren't part of the ESTree types.
+        const { name } =
+          /** @type {{ name?: { type: string, name?: string } }} */ (
+            /** @type {unknown} */ (node)
+          );
+        if (name?.type === 'JSXIdentifier' && name.name === 'audio') {
           reportElement(node);
         }
       },
