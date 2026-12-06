@@ -1,0 +1,258 @@
+/* Sudoku. Every class, variable and keyframe starts with `sudoku` so nothing leaks into the store. */
+
+.sudoku {
+  --sudoku-ink: #1f2a37;
+  --sudoku-given: #1f2a37;
+  --sudoku-entry: #2563c9;
+  --sudoku-paper: #fbfcfe;
+  --sudoku-line: #c9d3df;
+  --sudoku-thick: #3b4a5c;
+  --sudoku-selected: #fde7a8;
+  --sudoku-accent: #2f5f8f;
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #e6ecf2;
+  color: var(--sudoku-ink);
+  font-family: inherit;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: size;
+  container-name: sudoku;
+}
+
+.sudoku-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.sudoku-difficulty {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--sudoku-ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sudoku-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 2px solid #b3c3d4;
+  border-radius: 999px;
+  background: #f7fafc;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sudoku-button:hover {
+  border-color: var(--sudoku-accent);
+}
+
+.sudoku-button:focus-visible {
+  outline: 3px solid #f0a020;
+  outline-offset: 2px;
+}
+
+.sudoku-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sudoku-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.sudoku-board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  width: min(100cqw, 100cqh, 560px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 3px solid var(--sudoku-thick);
+  border-radius: 6px;
+  background: var(--sudoku-paper);
+  touch-action: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.sudoku-row {
+  display: contents;
+}
+
+.sudoku-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-right: 1px solid var(--sudoku-line);
+  border-bottom: 1px solid var(--sudoku-line);
+  font-size: min(5.5cqw, 5.5cqh, 34px);
+  line-height: 1;
+}
+
+.sudoku-cell:nth-child(3n):not(:nth-child(9n)) {
+  border-right: 2px solid var(--sudoku-thick);
+}
+
+.sudoku-row:nth-child(3n):not(:last-child) .sudoku-cell {
+  border-bottom: 2px solid var(--sudoku-thick);
+}
+
+.sudoku-cell:nth-child(9n) {
+  border-right: none;
+}
+
+.sudoku-row:last-child .sudoku-cell {
+  border-bottom: none;
+}
+
+.sudoku-cell[data-kind='given'] {
+  color: var(--sudoku-given);
+  font-weight: 800;
+  background: #eef2f7;
+}
+
+.sudoku-cell[data-kind='entry'] {
+  color: var(--sudoku-entry);
+  font-weight: 600;
+}
+
+.sudoku-cell.sudoku-selected {
+  background: var(--sudoku-selected);
+}
+
+.sudoku-keyboard .sudoku-cell.sudoku-selected {
+  outline: 3px solid #f0a020;
+  outline-offset: -3px;
+}
+
+.sudoku-pad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  width: min(100%, 560px);
+}
+
+.sudoku-key {
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sudoku-erase {
+  font-size: 15px;
+}
+
+/* Wide screens: the pad sits beside the board as a 3×3 block. */
+@container sudoku (min-aspect-ratio: 5 / 4) {
+  .sudoku-main {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .sudoku-area {
+    align-self: stretch;
+  }
+
+  .sudoku-pad {
+    grid-template-columns: repeat(3, 56px);
+    width: auto;
+    align-self: center;
+  }
+
+  .sudoku-erase {
+    grid-column: span 3;
+  }
+}
+
+.sudoku-message {
+  position: absolute;
+  inset: auto 0 12px;
+  margin: 0 auto;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgb(31 42 55 / 0.92);
+  color: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  animation: sudoku-pop 300ms ease-out;
+}
+
+.sudoku-message[hidden] {
+  display: none;
+}
+
+.sudoku-message-text {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sudoku-message .sudoku-button {
+  color: var(--sudoku-ink);
+}
+
+.sudoku[data-solved='true'] .sudoku-board {
+  animation: sudoku-glow 900ms ease-out;
+}
+
+.sudoku-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes sudoku-pop {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes sudoku-glow {
+  40% {
+    box-shadow: 0 0 0 8px rgb(240 160 32 / 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sudoku-message,
+  .sudoku[data-solved='true'] .sudoku-board {
+    animation: none;
+  }
+}
