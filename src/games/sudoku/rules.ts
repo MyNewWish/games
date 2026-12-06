@@ -146,10 +146,12 @@ function where(index: number): string {
 
 function stepMessage(step: Step): string {
   const single = step.unit
-    ? `Only place for ${String(step.digit)} in this ${step.unit}.`
-    : `Only ${String(step.digit)} fits in this cell.`;
-  if (step.uses.length === 0) return single;
-  return `${single} Found after spotting: ${step.uses.join(', ')}.`;
+    ? `Only place for ${String(step.digit)} in this ${step.unit}`
+    : `Only ${String(step.digit)} fits in this cell`;
+  if (step.uses.length === 0) return `${single}.`;
+  const first = step.uses[0] ?? '';
+  const article = first.startsWith('X') ? 'an' : 'a';
+  return `${single} (after ${article} ${step.uses.join(', then ')}).`;
 }
 
 /** What the view needs to know about a game beyond its cells. */

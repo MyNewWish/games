@@ -6,6 +6,7 @@ import type {
 } from '../../platform';
 import {
   erase,
+  hint,
   isGiven,
   newGame,
   place,
@@ -31,7 +32,14 @@ const difficultyNames: Record<Difficulty, string> = {
 };
 
 type Action =
-  'up' | 'down' | 'left' | 'right' | 'erase' | 'confirm' | `digit-${number}`;
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'erase'
+  | 'confirm'
+  | 'hint'
+  | `digit-${number}`;
 
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -49,6 +57,7 @@ const keyMap: Readonly<Record<string, Action>> = {
   Delete: 'erase',
   Enter: 'confirm',
   ' ': 'confirm',
+  h: 'hint',
   ...Object.fromEntries(
     digits.map((digit) => [String(digit), `digit-${String(digit)}`]),
   ),
@@ -79,6 +88,7 @@ function build(container: HTMLElement) {
       <span class="sudoku-difficulty"></span>
       <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
     </div>
+    <p class="sudoku-hint-text"></p>
     <div class="sudoku-main">
       <div class="sudoku-area">
         <div class="sudoku-board" role="grid" aria-label="Sudoku grid">
@@ -101,6 +111,7 @@ function build(container: HTMLElement) {
           )
           .join('')}
         <button type="button" class="sudoku-button sudoku-key sudoku-erase" data-erase title="Erase (0, Backspace or Delete)">Erase</button>
+        <button type="button" class="sudoku-button sudoku-key sudoku-hint" data-hint title="Hint (H)">Hint</button>
       </div>
     </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
@@ -119,6 +130,7 @@ function build(container: HTMLElement) {
     message: find('.sudoku-message'),
     again: find('.sudoku-again'),
     pad: find('.sudoku-pad'),
+    hintText: find('.sudoku-hint-text'),
     announcer: find('[aria-live]'),
   };
 }
@@ -137,6 +149,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   let state = load();
   let selected = firstEmpty(state);
+  /** The cell the last hint pointed at, highlighted until the next action. */
+  let hinted: number | undefined;
 
   const save = () => {
     ctx.storage.set(gameKey(difficulty), { ...serialize(state) });
@@ -154,6 +168,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
           ? 'empty'
           : 'entry';
       cell.classList.toggle('sudoku-selected', index === selected);
+      cell.classList.toggle('sudoku-hinted', index === hinted);
 
       cell.setAttribute('aria-selected', String(index === selected));
       cell.setAttribute('aria-label', describeCell(state, index));
@@ -163,8 +178,14 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.message.hidden = !solved();
   };
 
+  const clearHint = () => {
+    hinted = undefined;
+    ui.hintText.textContent = '';
+  };
+
   const apply = (next: GameState, digit?: number) => {
     if (next === state || solved()) return;
+    clearHint();
     state = next;
     if (solved()) {
       ctx.sound.play(winSound);
@@ -183,7 +204,25 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     apply(erase(state, selected));
   };
 
+  const showHint = () => {
+    if (solved()) return;
+    const result = hint(state);
+    if (!result.hint) return;
+    const { index, message } = result.hint;
+    selected = index;
+    if (result.hint.kind === 'fill') apply(result.state, result.hint.digit);
+    if (solved()) return;
+    hinted = index;
+    ui.hintText.textContent = message;
+    ui.announcer.textContent =
+      result.hint.kind === 'fill'
+        ? `Hint for ${describeCell(state, index)}. ${message}`
+        : message;
+    render();
+  };
+
   const startOver = () => {
+    clearHint();
     state = newGame(difficulty);
     selected = firstEmpty(state);
     ui.announcer.textContent = `New ${difficultyNames[difficulty]} puzzle.`;
@@ -192,6 +231,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   };
 
   const select = (index: number) => {
+    clearHint();
     selected = index;
     render();
     ui.announcer.textContent = describeCell(state, index);
@@ -232,15 +272,17 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'left') move(0, -1);
     else if (action === 'right') move(0, 1);
     else if (action === 'erase') clear();
+    else if (action === 'hint') showHint();
     else if (action.startsWith('digit-')) enter(Number(action.slice(6)));
   });
 
   const onPad = (event: Event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-digit], [data-erase]',
+      '[data-digit], [data-erase], [data-hint]',
     );
     if (!button) return;
     if (button.dataset.digit !== undefined) enter(Number(button.dataset.digit));
+    else if (button.dataset.hint !== undefined) showHint();
     else clear();
   };
   ui.pad.addEventListener('click', onPad);
