@@ -9,6 +9,10 @@
   --sudoku-thick: #3b4a5c;
   --sudoku-selected: #fde7a8;
   --sudoku-accent: #2f5f8f;
+  --sudoku-peer: #e4ecf5;
+  --sudoku-same: #c8dcf2;
+  --sudoku-clash: #c62828;
+  --sudoku-clash-tint: rgb(220 50 50 / 0.16);
 
   position: absolute;
   inset: 0;
@@ -157,8 +161,48 @@
   font-weight: 600;
 }
 
+.sudoku-cell.sudoku-peer {
+  background: var(--sudoku-peer);
+}
+
+.sudoku-cell.sudoku-same {
+  background: var(--sudoku-same);
+}
+
 .sudoku-cell.sudoku-selected {
   background: var(--sudoku-selected);
+}
+
+.sudoku-cell.sudoku-clash {
+  color: var(--sudoku-clash);
+  background-image: linear-gradient(
+    var(--sudoku-clash-tint),
+    var(--sudoku-clash-tint)
+  );
+}
+
+.sudoku-notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 1px;
+  box-sizing: border-box;
+}
+
+.sudoku-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5b6b7d;
+  font-size: min(2.6cqw, 2.6cqh, 15px);
+  font-weight: 600;
+}
+
+.sudoku-note-same {
+  border-radius: 3px;
+  background: var(--sudoku-same);
+  color: var(--sudoku-ink);
 }
 
 .sudoku-cell.sudoku-hinted {
@@ -172,11 +216,45 @@
   outline-offset: -3px;
 }
 
+.sudoku-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(100%, 560px);
+}
+
 .sudoku-pad {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
-  width: min(100%, 560px);
+}
+
+.sudoku-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.sudoku-tool {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 10px;
+}
+
+.sudoku-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sudoku-notes-toggle[aria-pressed='true'] {
+  border-color: var(--sudoku-accent);
+  background: var(--sudoku-accent);
+  color: #fff;
+}
+
+/* In notes mode the pad digits shrink to show they pencil in notes. */
+.sudoku-notes-mode .sudoku-key[data-digit] {
+  font-size: 14px;
+  color: #5b6b7d;
 }
 
 .sudoku-key {
@@ -187,8 +265,7 @@
   font-weight: 700;
 }
 
-.sudoku-erase,
-.sudoku-hint {
+.sudoku-erase {
   font-size: 15px;
 }
 
@@ -203,14 +280,16 @@
     align-self: stretch;
   }
 
-  .sudoku-pad {
-    grid-template-columns: repeat(3, 56px);
+  .sudoku-controls {
     width: auto;
     align-self: center;
   }
 
-  .sudoku-erase,
-  .sudoku-hint {
+  .sudoku-pad {
+    grid-template-columns: repeat(3, 56px);
+  }
+
+  .sudoku-erase {
     grid-column: span 3;
   }
 }
