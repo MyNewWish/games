@@ -17,11 +17,11 @@ export const manifest: GameManifest = {
   },
   controls: {
     touch:
-      'Tap a cell, then tap a number on the pad to fill it in, or Erase to clear it. Givens are locked.',
+      'Tap a cell, then tap a number on the pad to fill it in, or Erase to clear it. Tap Notes to pencil in candidates instead, and Undo to take back a move. Givens are locked.',
     keyboard:
-      'Move with the arrow keys or W, A, S, D. Press 1 to 9 to fill the cell, and 0, Backspace or Delete to clear it. Press Enter for a new puzzle once solved.',
+      'Move with the arrow keys or W, A, S, D. Press 1 to 9 to fill the cell, and 0, Backspace or Delete to clear it. N toggles notes, Ctrl+Z undoes. Press Enter for a new puzzle once solved.',
     mouse:
-      'Click a cell, then click a number on the pad to fill it in, or Erase to clear it.',
+      'Click a cell, then click a number on the pad to fill it in, or Erase to clear it. Click Notes to pencil in candidates instead, and Undo to take back a move.',
   },
   orientation: 'any',
   load: () => import('./game'),

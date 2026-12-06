@@ -2,21 +2,33 @@ import type {
   GameContext,
   GameInstance,
   PointerPoint,
+  SoundEffect,
   StorageSchema,
 } from '../../platform';
 import {
   erase,
   isGiven,
   newGame,
+  notesAt,
   place,
   restore,
   serialize,
   status,
+  toggleNote,
+  undo,
   valueAt,
   type Difficulty,
   type GameState,
+  type Status,
+  type Unit,
 } from './rules';
-import { placeSound, winSound } from './sounds';
+import {
+  clashSound,
+  noteSound,
+  placeSound,
+  unitSound,
+  winSound,
+} from './sounds';
 import './sudoku.css';
 
 /** Version 1: one saved game per difficulty under `game:<difficulty>`. */
@@ -31,7 +43,14 @@ const difficultyNames: Record<Difficulty, string> = {
 };
 
 type Action =
-  'up' | 'down' | 'left' | 'right' | 'erase' | 'confirm' | `digit-${number}`;
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'erase'
+  | 'confirm'
+  | 'notes'
+  | `digit-${number}`;
 
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -47,6 +66,7 @@ const keyMap: Readonly<Record<string, Action>> = {
   '0': 'erase',
   Backspace: 'erase',
   Delete: 'erase',
+  n: 'notes',
   Enter: 'confirm',
   ' ': 'confirm',
   ...Object.fromEntries(
@@ -56,13 +76,48 @@ const keyMap: Readonly<Record<string, Action>> = {
 
 const rowOf = (index: number) => Math.floor(index / 9);
 const colOf = (index: number) => index % 9;
+const boxOf = (index: number) =>
+  Math.floor(rowOf(index) / 3) * 3 + Math.floor(colOf(index) / 3);
 
-function describeCell(state: GameState, index: number): string {
+function describeCell(
+  state: GameState,
+  index: number,
+  clashes: readonly number[] = status(state).clashes,
+): string {
   const where = `Row ${String(rowOf(index) + 1)}, column ${String(colOf(index) + 1)}`;
   const value = valueAt(state, index);
-  if (value === 0) return `${where}: empty`;
-  return `${where}: ${String(value)}${isGiven(state, index) ? ', given' : ''}`;
+  if (value === 0) {
+    const notes = notesAt(state, index);
+    return notes.length === 0
+      ? `${where}: empty`
+      : `${where}: empty, notes ${notes.join(', ')}`;
+  }
+  const given = isGiven(state, index) ? ', given' : '';
+  const clash = clashes.includes(index) ? ', clashes' : '';
+  return `${where}: ${String(value)}${given}${clash}`;
 }
+
+const unitName = (unit: Unit) =>
+  `${unit.kind === 'row' ? 'Row' : unit.kind === 'column' ? 'Column' : 'Box'} ${String(unit.index + 1)}`;
+
+/** Units complete after a move but not before it. */
+const newlyCompleted = (before: Status, after: Status) =>
+  after.completed.filter(
+    (unit) =>
+      !before.completed.some(
+        (old) => old.kind === unit.kind && old.index === unit.index,
+      ),
+  );
+
+/** The 3×3 pencil marks of an empty cell; blanks keep each digit in its place. */
+const notesMarkup = (notes: readonly number[], highlight: number) =>
+  `<span class="sudoku-notes" aria-hidden="true">${digits
+    .map((digit) =>
+      notes.includes(digit)
+        ? `<span class="sudoku-note${digit === highlight ? ' sudoku-note-same' : ''}">${String(digit)}</span>`
+        : '<span class="sudoku-note"></span>',
+    )
+    .join('')}</span>`;
 
 /** The first empty cell, where the selection starts. */
 const firstEmpty = (state: GameState) =>
@@ -93,6 +148,7 @@ function build(container: HTMLElement) {
           <button type="button" class="sudoku-button sudoku-again">New puzzle</button>
         </div>
       </div>
+      <div class="sudoku-controls">
       <div class="sudoku-pad" role="group" aria-label="Number pad">
         ${digits
           .map(
@@ -101,6 +157,11 @@ function build(container: HTMLElement) {
           )
           .join('')}
         <button type="button" class="sudoku-button sudoku-key sudoku-erase" data-erase title="Erase (0, Backspace or Delete)">Erase</button>
+      </div>
+      <div class="sudoku-tools" role="group" aria-label="Tools">
+        <button type="button" class="sudoku-button sudoku-tool sudoku-notes-toggle" aria-pressed="false" title="Notes (N)">Notes</button>
+        <button type="button" class="sudoku-button sudoku-tool sudoku-undo" title="Undo (Ctrl+Z)">Undo</button>
+      </div>
       </div>
     </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
@@ -119,6 +180,8 @@ function build(container: HTMLElement) {
     message: find('.sudoku-message'),
     again: find('.sudoku-again'),
     pad: find('.sudoku-pad'),
+    notesToggle: find('.sudoku-notes-toggle'),
+    undo: find('.sudoku-undo'),
     announcer: find('[aria-live]'),
   };
 }
@@ -137,6 +200,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   let state = load();
   let selected = firstEmpty(state);
+  /** Digits from the pad or keys toggle notes instead of filling the cell. */
+  let notesMode = false;
 
   const save = () => {
     ctx.storage.set(gameKey(difficulty), { ...serialize(state) });
@@ -145,47 +210,115 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const solved = () => status(state).solved;
 
   const render = () => {
+    const { clashes, hasMove } = status(state);
+    const selectedValue = valueAt(state, selected);
+    const sees = (index: number) =>
+      rowOf(index) === rowOf(selected) ||
+      colOf(index) === colOf(selected) ||
+      boxOf(index) === boxOf(selected);
     ui.cells.forEach((cell, index) => {
       const value = valueAt(state, index);
-      cell.textContent = value === 0 ? '' : String(value);
+      const notes = value === 0 ? notesAt(state, index) : [];
+      if (notes.length > 0) cell.innerHTML = notesMarkup(notes, selectedValue);
+      else cell.textContent = value === 0 ? '' : String(value);
       cell.dataset.kind = isGiven(state, index)
         ? 'given'
         : value === 0
           ? 'empty'
           : 'entry';
       cell.classList.toggle('sudoku-selected', index === selected);
+      cell.classList.toggle('sudoku-peer', index !== selected && sees(index));
+      cell.classList.toggle(
+        'sudoku-same',
+        value !== 0 && value === selectedValue,
+      );
+      cell.classList.toggle('sudoku-clash', clashes.includes(index));
 
       cell.setAttribute('aria-selected', String(index === selected));
-      cell.setAttribute('aria-label', describeCell(state, index));
+      cell.setAttribute('aria-label', describeCell(state, index, clashes));
     });
     ui.difficulty.textContent = difficultyNames[difficulty];
     ui.root.dataset.solved = String(solved());
+    ui.root.classList.toggle('sudoku-notes-mode', notesMode);
+    ui.notesToggle.setAttribute('aria-pressed', String(notesMode));
+    ui.undo.toggleAttribute('disabled', !hasMove || solved());
     ui.message.hidden = !solved();
   };
 
-  const apply = (next: GameState, digit?: number) => {
+  /**
+   * Makes a move. Its own sound plays unless something bigger happened: a
+   * solve, a new clash or a completed row, column or box. A move without a
+   * sound (undo) stays quiet.
+   */
+  const apply = (next: GameState, sound?: SoundEffect) => {
     if (next === state || solved()) return;
+    const before = status(state);
     state = next;
-    if (solved()) {
+    const after = status(state);
+    const completed = newlyCompleted(before, after);
+    const digit = String(valueAt(state, selected));
+    if (after.solved) {
       ctx.sound.play(winSound);
       ui.announcer.textContent = 'Solved! Press Enter for a new puzzle.';
-    } else if (digit !== undefined) {
-      ctx.sound.play(placeSound(digit));
+    } else if (!sound) {
+      // Undo: no sound.
+    } else if (after.clashes.some((cell) => !before.clashes.includes(cell))) {
+      ctx.sound.play(clashSound);
+      ui.announcer.textContent = `${digit} clashes with another ${digit}.`;
+    } else if (completed.length > 0) {
+      ctx.sound.play(unitSound);
+      ui.announcer.textContent = `${completed.map(unitName).join(', ')} complete.`;
+    } else {
+      ctx.sound.play(sound);
     }
     render();
     save();
   };
 
   const enter = (digit: number) => {
-    apply(place(state, selected, digit), digit);
+    if (notesMode) apply(toggleNote(state, selected, digit), noteSound);
+    else apply(place(state, selected, digit), placeSound(digit));
+  };
+
+  const toggleNotesMode = () => {
+    if (solved()) return;
+    notesMode = !notesMode;
+    ui.announcer.textContent = notesMode ? 'Notes on.' : 'Notes off.';
+    render();
+  };
+
+  const takeBack = () => {
+    if (solved() || !status(state).hasMove) return;
+    apply(undo(state));
+    ui.announcer.textContent = `Undone. ${describeCell(state, selected)}`;
+  };
+
+  /** Ctrl+Z (Cmd+Z on a Mac): the input kit skips keys with Ctrl or Cmd held. */
+  const onUndoKey = (event: KeyboardEvent) => {
+    const command = event.ctrlKey || event.metaKey;
+    if (!command || event.altKey || event.shiftKey) return;
+    if (event.key.toLowerCase() !== 'z') return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(
+        '[role="dialog"], [role="alertdialog"], input, textarea, select, [contenteditable="true"]',
+      )
+    ) {
+      return;
+    }
+    event.preventDefault();
+    ui.root.classList.add('sudoku-keyboard');
+    takeBack();
   };
   const clear = () => {
-    apply(erase(state, selected));
+    apply(erase(state, selected), noteSound);
   };
 
   const startOver = () => {
     state = newGame(difficulty);
     selected = firstEmpty(state);
+    notesMode = false;
     ui.announcer.textContent = `New ${difficultyNames[difficulty]} puzzle.`;
     render();
     save();
@@ -232,6 +365,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'left') move(0, -1);
     else if (action === 'right') move(0, 1);
     else if (action === 'erase') clear();
+    else if (action === 'notes') toggleNotesMode();
     else if (action.startsWith('digit-')) enter(Number(action.slice(6)));
   });
 
@@ -246,6 +380,9 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   ui.pad.addEventListener('click', onPad);
   ui.newPuzzle.addEventListener('click', startOver);
   ui.again.addEventListener('click', startOver);
+  ui.notesToggle.addEventListener('click', toggleNotesMode);
+  ui.undo.addEventListener('click', takeBack);
+  window.addEventListener('keydown', onUndoKey);
 
   render();
   save();
@@ -255,6 +392,9 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       ui.pad.removeEventListener('click', onPad);
       ui.newPuzzle.removeEventListener('click', startOver);
       ui.again.removeEventListener('click', startOver);
+      ui.notesToggle.removeEventListener('click', toggleNotesMode);
+      ui.undo.removeEventListener('click', takeBack);
+      window.removeEventListener('keydown', onUndoKey);
       save();
       ui.root.remove();
     },
