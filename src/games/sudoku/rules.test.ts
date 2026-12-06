@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { seededRandom } from './generator.ts';
 import { parseGrid, solve } from './solver.ts';
 import {
   erase,
@@ -366,7 +367,7 @@ describe('hint', () => {
   it.each(['easy', 'medium', 'hard'] as const)(
     'always fills the right digit, all the way through a %s puzzle',
     (difficulty) => {
-      let game = newGame(difficulty, seeded(7));
+      let game = newGame(difficulty, seededRandom(7));
       for (let i = 0; i < 81 && !status(game).solved; i++) {
         const { state, hint: given } = hint(game);
         if (given?.kind !== 'fill') throw new Error('expected a fill');
@@ -399,16 +400,6 @@ describe('hint', () => {
     expect(hint(solved()).hint).toBeUndefined();
   });
 });
-
-function seeded(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe('newGame', () => {
   it('starts an unsolved Easy game from a seed, the same every time', () => {

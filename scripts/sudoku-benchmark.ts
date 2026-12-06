@@ -12,11 +12,11 @@ import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { build } from 'vite';
 import { generate } from '../src/games/sudoku/generator.ts';
-import { grade, type Tier } from '../src/games/sudoku/grader.ts';
+import { grade, tiers, type Tier } from '../src/games/sudoku/grader.ts';
 import { countSolutions, type Grid } from '../src/games/sudoku/solver.ts';
 
-type Level = 'easy' | 'medium' | 'hard';
-const levels: readonly Level[] = ['easy', 'medium', 'hard'];
+type Level = Tier;
+const levels = tiers;
 
 interface Library {
   readonly name: string;

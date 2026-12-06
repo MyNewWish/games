@@ -1,16 +1,19 @@
 import { generate, type Puzzle, type Random } from './generator.ts';
 import {
   nextStep,
+  tiers,
   type Step,
   type TechniqueName,
   type Tier,
 } from './grader.ts';
 import {
   boxes,
+  colOf,
   cols,
   isConsistent,
   parseGrid,
   peers,
+  rowOf,
   rows,
   type Grid,
 } from './grid.ts';
@@ -20,6 +23,9 @@ export type { Random } from './generator.ts';
 
 /** The difficulty a puzzle was generated for. */
 export type Difficulty = Tier;
+
+/** Every difficulty, easiest first. */
+export const difficulties: readonly Difficulty[] = tiers;
 
 /** A game in progress. Never mutated: every action returns a new state. */
 export interface GameState {
@@ -219,7 +225,7 @@ export function hint(state: GameState): HintResult {
 }
 
 function where(index: number): string {
-  return `row ${String(Math.floor(index / 9) + 1)}, column ${String((index % 9) + 1)}`;
+  return `row ${String(rowOf(index) + 1)}, column ${String(colOf(index) + 1)}`;
 }
 
 function stepMessage(step: Step): string {
@@ -312,8 +318,6 @@ export function serialize(state: GameState): SavedGame {
     ),
   };
 }
-
-const difficulties: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 
 /**
  * Rebuilds a saved game, or returns `undefined` if the data is damaged: not

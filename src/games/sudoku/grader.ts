@@ -13,8 +13,19 @@ import {
   type Grid,
 } from './grid.ts';
 
+/** Every tier, easiest first. */
+export const tiers = ['easy', 'medium', 'hard'] as const;
+
 /** How hard a puzzle is for a person, by the hardest technique it needs. */
-export type Tier = 'easy' | 'medium' | 'hard';
+export type Tier = (typeof tiers)[number];
+
+/** A record with one value per tier. */
+export function byTier<T>(value: (tier: Tier) => T): Record<Tier, T> {
+  return Object.fromEntries(tiers.map((tier) => [tier, value(tier)])) as Record<
+    Tier,
+    T
+  >;
+}
 
 /**
  * Solves the puzzle the way a person would, always trying the easiest
@@ -41,8 +52,6 @@ export function grade(grid: Grid): Tier | 'ungradable' {
   if (!isConsistent(board.cells)) return 'ungradable';
   return tiers[hardest] ?? 'ungradable';
 }
-
-const tiers: readonly Tier[] = ['easy', 'medium', 'hard'];
 
 /** The name of a solving technique, as a person would say it. */
 export type TechniqueName =

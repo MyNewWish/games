@@ -1,4 +1,4 @@
-import { grade, type Tier } from './grader.ts';
+import { grade, tiers, type Tier } from './grader.ts';
 import { bitCount, candidatesAt, digitOf, type Grid } from './grid.ts';
 import { countSolutions } from './solver.ts';
 
@@ -18,12 +18,6 @@ export const clueRange: Readonly<
   easy: { min: 36, max: 45 },
   medium: { min: 28, max: 35 },
   hard: { min: 22, max: 30 },
-};
-
-const tierRank: Readonly<Record<Tier, number>> = {
-  easy: 0,
-  medium: 1,
-  hard: 2,
 };
 
 /**
@@ -107,7 +101,10 @@ function removeClues(
     cells[index] = 0;
     cells[mirror] = 0;
     const tier = countSolutions(cells) === 1 ? grade(cells) : 'ungradable';
-    if (tier !== 'ungradable' && tierRank[tier] <= tierRank[difficulty]) {
+    if (
+      tier !== 'ungradable' &&
+      tiers.indexOf(tier) <= tiers.indexOf(difficulty)
+    ) {
       count -= removed;
     } else {
       cells[index] = solution[index] ?? 0;

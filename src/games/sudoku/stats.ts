@@ -1,4 +1,5 @@
-import type { Difficulty } from './rules.ts';
+import { byTier } from './grader.ts';
+import { difficulties, type Difficulty } from './rules.ts';
 
 /**
  * Solved and dropped puzzles for one difficulty. A type alias, not an
@@ -12,14 +13,8 @@ export type DifficultyStats = {
 /** Solved and dropped counts per difficulty. Plain JSON, for game storage. */
 export type Stats = Readonly<Record<Difficulty, DifficultyStats>>;
 
-const difficulties: readonly Difficulty[] = ['easy', 'medium', 'hard'];
-
 export function emptyStats(): Stats {
-  return {
-    easy: { solved: 0, dropped: 0 },
-    medium: { solved: 0, dropped: 0 },
-    hard: { solved: 0, dropped: 0 },
-  };
+  return byTier(() => ({ solved: 0, dropped: 0 }));
 }
 
 const isCount = (value: unknown): value is number =>
@@ -39,7 +34,7 @@ export function readStats(saved: unknown): Stats {
       dropped: isCount(counts.dropped) ? counts.dropped : 0,
     };
   };
-  return { easy: read('easy'), medium: read('medium'), hard: read('hard') };
+  return byTier(read);
 }
 
 /**

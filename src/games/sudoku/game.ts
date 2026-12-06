@@ -6,6 +6,7 @@ import type {
   StorageSchema,
 } from '../../platform';
 import {
+  difficulties,
   erase,
   hint,
   isGiven,
@@ -24,6 +25,7 @@ import {
   type Status,
   type Unit,
 } from './rules';
+import { boxOf, colOf, rowOf } from './grid';
 import { createPuzzleSource } from './puzzle-source';
 import {
   clashSound,
@@ -54,8 +56,6 @@ const gameKey = (difficulty: Difficulty) => `game:${difficulty}`;
 const levelKey = 'level';
 /** Solved and dropped counts per difficulty. */
 const statsKey = 'stats';
-
-const difficultyList: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 
 /** An empty board, shown while the first puzzle is being generated. */
 const blankGame = (difficulty: Difficulty): GameState =>
@@ -107,11 +107,6 @@ const keyMap: Readonly<Record<string, Action>> = {
   ),
 };
 
-const rowOf = (index: number) => Math.floor(index / 9);
-const colOf = (index: number) => index % 9;
-const boxOf = (index: number) =>
-  Math.floor(rowOf(index) / 3) * 3 + Math.floor(colOf(index) / 3);
-
 function describeCell(
   state: GameState,
   index: number,
@@ -154,7 +149,7 @@ const notesMarkup = (notes: readonly number[], highlight: number) =>
 
 /** Signal-style dots: ●○○ for Easy, ●●○ for Medium, ●●● for Hard. */
 const signal = (level: Difficulty) => {
-  const lit = difficultyList.indexOf(level) + 1;
+  const lit = difficulties.indexOf(level) + 1;
   return `<span class="sudoku-signal" aria-hidden="true">${[1, 2, 3]
     .map(
       (dot) =>
@@ -165,7 +160,7 @@ const signal = (level: Difficulty) => {
 
 /** The solved/dropped table, one row per difficulty. */
 const statsRows = (stats: Stats) =>
-  difficultyList
+  difficulties
     .map(
       (level) =>
         `<tr><th scope="row">${signal(level)}${difficultyNames[level]}</th><td>${String(stats[level].solved)}</td><td>${String(stats[level].dropped)}</td></tr>`,
@@ -174,7 +169,7 @@ const statsRows = (stats: Stats) =>
 
 /** The icon + Next/Continue buttons offered after a solve, keys 1, 2 and 3. */
 const nextGroup = () =>
-  `<div class="sudoku-next" role="group" aria-label="Next puzzle">${difficultyList
+  `<div class="sudoku-next" role="group" aria-label="Next puzzle">${difficulties
     .map(
       (level, index) =>
         `<button type="button" class="sudoku-button sudoku-next-button" data-next="${level}" title="${difficultyNames[level]} (${String(index + 1)})">${signal(level)}<span class="sudoku-next-label"></span></button>`,
@@ -213,7 +208,7 @@ function build(container: HTMLElement) {
   root.innerHTML = `
     <div class="sudoku-bar">
       <div class="sudoku-levels" role="group" aria-label="Difficulty">
-        ${difficultyList
+        ${difficulties
           .map(
             (level) =>
               `<button type="button" class="sudoku-button sudoku-level" data-level="${level}" aria-pressed="false">${difficultyNames[level]}</button>`,
@@ -670,7 +665,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     if (generating || !ui.stats.hidden) return;
     if (solved()) {
       if (action === 'confirm') pickNext(state.difficulty);
-      const pick = difficultyList[Number(action.slice(6)) - 1];
+      const pick = difficulties[Number(action.slice(6)) - 1];
       if (action.startsWith('digit-') && pick) pickNext(pick);
       return;
     }
