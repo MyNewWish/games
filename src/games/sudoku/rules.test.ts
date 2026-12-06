@@ -94,6 +94,13 @@ describe('notes', () => {
     expect(notesAt(game, at(5, 5))).toEqual([4, 8]);
   });
 
+  it('placing a digit clears the cell’s own notes; undo brings them back', () => {
+    const noted = toggleNote(toggleNote(fresh(), at(1, 1), 4), at(1, 1), 7);
+    const placed = place(noted, at(1, 1), 4);
+    expect(notesAt(erase(placed, at(1, 1)), at(1, 1))).toEqual([]);
+    expect(notesAt(undo(placed), at(1, 1))).toEqual([4, 7]);
+  });
+
   it('erasing a cell with no digit clears its notes', () => {
     const noted = toggleNote(fresh(), at(1, 1), 7);
     expect(notesAt(erase(noted, at(1, 1)), at(1, 1))).toEqual([]);
@@ -280,6 +287,11 @@ describe('save and restore', () => {
     expect(notesAt(back, at(1, 1))).toEqual([7]);
   });
 
+  it('round-trips a digit placed over notes', () => {
+    const game = place(toggleNote(fresh(), at(1, 1), 7), at(1, 1), 4);
+    expect(roundTrip(game)).toEqual(game);
+  });
+
   it('restores a save made before notes and undo, with neither', () => {
     const { difficulty, givens, solution, entries } = serialize(midGame());
     const restored = restore({ difficulty, givens, solution, entries });
@@ -324,6 +336,11 @@ describe('save and restore', () => {
     [
       'a 0 in the notes',
       { ...valid(), notes: ['0', ...Array<string>(80).fill('')] },
+    ],
+    // r1c1 holds the player's 4.
+    [
+      'notes on a player digit',
+      { ...valid(), notes: ['7', ...Array<string>(80).fill('')] },
     ],
     ['a history that is not a list', { ...valid(), history: 'x' }],
     ['a garbled move', { ...valid(), history: ['up'] }],

@@ -87,8 +87,9 @@ const digitsOf = (mask: number) =>
   [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((digit) => (mask & (1 << digit)) !== 0);
 
 /**
- * Puts a digit (1–9) in a cell and clears that digit from the notes of every
- * cell in the same row, column and box. Givens can't change.
+ * Puts a digit (1–9) in a cell, clearing the cell's own notes and that digit
+ * from the notes of every cell in the same row, column and box. Givens can't
+ * change.
  */
 export function place(
   state: GameState,
@@ -100,6 +101,7 @@ export function place(
   const entries = [...state.entries];
   entries[index] = digit;
   const notes = [...state.notes];
+  notes[index] = 0;
   for (const peer of peers[index] ?? []) {
     notes[peer] = (notes[peer] ?? 0) & ~(1 << digit);
   }
@@ -321,7 +323,7 @@ export function serialize(state: GameState): SavedGame {
  * Rebuilds a saved game, or returns `undefined` if the data is damaged: not
  * three 81-digit grids, a solution that breaks the rules, givens that don't
  * match it or don't have it as their only solution, entries or notes on
- * givens, or garbled notes or moves. A save from before notes and undo
+ * givens, notes on a player digit, or garbled notes or moves. A save from before notes and undo
  * existed (no `notes` or `history`) comes back with neither.
  */
 export function restore(saved: unknown): GameState | undefined {
@@ -338,7 +340,8 @@ export function restore(saved: unknown): GameState | undefined {
   if (!difficulty || !givens || !solution || !entries) return undefined;
   if (!notes || !history) return undefined;
   const onGiven = (index: number) => (givens[index] ?? 0) !== 0;
-  if (notes.some((mask, index) => mask !== 0 && onGiven(index))) {
+  const filled = (index: number) => onGiven(index) || entries[index] !== 0;
+  if (notes.some((mask, index) => mask !== 0 && filled(index))) {
     return undefined;
   }
   if (history.some((move) => move.some((cell) => onGiven(cell.index)))) {
