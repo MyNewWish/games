@@ -13,9 +13,7 @@ Free single-player games that run in your browser. **[Play at games.mynewwish.co
 | Game | Description | Tags | Original author | License |
 | --- | --- | --- | --- | --- |
 | [2048](https://games.mynewwish.com/2048/) | Slide the tiles and join equal numbers to reach the 2048 tile. | Puzzle, Numbers | [Gabriele Cirulli](https://github.com/gabrielecirulli/2048) | MIT |
-| [Mathdoku](https://games.mynewwish.com/mathdoku/) | Fill the grid like a Sudoku, so each cage of cells makes its sum or product. | Puzzle, Logic, Numbers | [MyNewWish](https://github.com/MyNewWish/games/tree/main/src/games/mathdoku) | MIT |
 | [Minesweeper](https://games.mynewwish.com/minesweeper/) | Clear the minefield, using the numbers as clues to find every mine. | Puzzle, Logic | [MyNewWish](https://github.com/MyNewWish/games/tree/main/src/games/minesweeper) | MIT |
-| [Nonogram](https://games.mynewwish.com/nonogram/) | Use the number clues to fill the grid and reveal a hidden picture. | Puzzle, Logic | [MyNewWish](https://github.com/MyNewWish/games/tree/main/src/games/nonogram) | MIT |
 | [Sit Cat](https://games.mynewwish.com/sit-cat/) | Pet a sitting cat and see what it does next. | Casual, Relaxing | [MyNewWish](https://github.com/MyNewWish/games/tree/main/src/games/sit-cat) | MIT |
 <!-- games:end -->
 <!-- prettier-ignore-end -->
