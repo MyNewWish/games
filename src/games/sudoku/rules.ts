@@ -5,15 +5,14 @@ import {
   type Step,
   type TechniqueName,
   type Tier,
+  type UnitKind,
 } from './grader.ts';
 import {
   boxes,
-  colOf,
   cols,
   isConsistent,
   parseGrid,
   peers,
-  rowOf,
   rows,
   type Grid,
 } from './grid.ts';
@@ -151,22 +150,28 @@ export function undo(state: GameState): GameState {
   return { ...state, entries, notes, history: state.history.slice(0, -1) };
 }
 
-/** Help for a stuck player: a wrong digit to fix, or a cell filled in. */
+/**
+ * Help for a stuck player: a wrong digit to fix, or a cell filled in. Plain
+ * data; the view puts it into words.
+ */
 export type Hint =
   | {
       readonly kind: 'mistake';
       /** A player digit that differs from the solution. */
       readonly index: number;
-      readonly message: string;
+      /** The wrong digit. */
+      readonly digit: number;
     }
   | {
       readonly kind: 'fill';
       readonly index: number;
       readonly digit: number;
       /** The single that places it; missing if no technique could. */
-      readonly technique?: TechniqueName;
-      /** A short sentence naming the technique. */
-      readonly message: string;
+      readonly technique?: Step['technique'];
+      /** Where a hidden single was found. */
+      readonly unit?: UnitKind;
+      /** Techniques that had to clear candidates first, easiest first. */
+      readonly uses: readonly TechniqueName[];
     };
 
 export interface HintResult {
@@ -192,7 +197,7 @@ export function hint(state: GameState): HintResult {
       hint: {
         kind: 'mistake',
         index: wrong,
-        message: `The ${String(cells[wrong])} in ${where(wrong)} is wrong.`,
+        digit: cells[wrong] ?? 0,
       },
     };
   }
@@ -205,7 +210,8 @@ export function hint(state: GameState): HintResult {
         index: step.index,
         digit: step.digit,
         technique: step.technique,
-        message: stepMessage(step),
+        ...(step.unit && { unit: step.unit }),
+        uses: step.uses,
       },
     };
   }
@@ -219,23 +225,9 @@ export function hint(state: GameState): HintResult {
       kind: 'fill',
       index,
       digit,
-      message: `This cell is ${String(digit)}.`,
+      uses: [],
     },
   };
-}
-
-function where(index: number): string {
-  return `row ${String(rowOf(index) + 1)}, column ${String(colOf(index) + 1)}`;
-}
-
-function stepMessage(step: Step): string {
-  const single = step.unit
-    ? `Only place for ${String(step.digit)} in this ${step.unit}`
-    : `Only ${String(step.digit)} fits in this cell`;
-  if (step.uses.length === 0) return `${single}.`;
-  const first = step.uses[0] ?? '';
-  const article = first.startsWith('X') ? 'an' : 'a';
-  return `${single} (after ${article} ${step.uses.join(', then ')}).`;
 }
 
 /** What the view needs to know about a game beyond its cells. */

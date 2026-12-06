@@ -339,7 +339,7 @@ describe('hint', () => {
     expect(result.hint).toEqual({
       kind: 'mistake',
       index: at(1, 2),
-      message: 'The 5 in row 1, column 2 is wrong.',
+      digit: 5,
     });
     expect(result.state).toBe(game);
   });
@@ -353,7 +353,8 @@ describe('hint', () => {
       index: at(2, 2),
       digit: 6,
       technique: 'hidden single',
-      message: 'Only place for 6 in this box.',
+      unit: 'box',
+      uses: [],
     });
     expect(valueAt(result.state, at(2, 2))).toBe(6);
   });
@@ -387,13 +388,13 @@ describe('hint', () => {
     const solution = solve(givens);
     if (!solution) throw new Error('expected a solution');
     let game = startGame({ givens, solution }, 'medium');
-    const messages: string[] = [];
+    const uses: string[] = [];
     while (!status(game).solved) {
       const result = hint(game);
-      if (result.hint) messages.push(result.hint.message);
+      if (result.hint?.kind === 'fill') uses.push(...result.hint.uses);
       game = result.state;
     }
-    expect(messages.some((message) => / pair/.test(message))).toBe(true);
+    expect(uses.some((technique) => / pair/.test(technique))).toBe(true);
   });
 
   it('gives nothing once the puzzle is solved', () => {

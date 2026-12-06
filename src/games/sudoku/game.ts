@@ -26,6 +26,7 @@ import {
   type Unit,
 } from './rules';
 import { boxOf, colOf, rowOf } from './grid';
+import { hintMessage } from './hint-message';
 import { createPuzzleSource } from './puzzle-source';
 import {
   clashSound,
@@ -550,7 +551,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     if (generating || solved()) return;
     const result = hint(state);
     if (!result.hint) return;
-    const { index, message } = result.hint;
+    const { index } = result.hint;
+    const message = hintMessage(result.hint);
     selected = index;
     if (result.hint.kind === 'fill')
       apply(result.state, placeSound(result.hint.digit));
