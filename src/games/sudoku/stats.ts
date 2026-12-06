@@ -1,10 +1,13 @@
 import type { Difficulty } from './rules.ts';
 
-/** Solved and dropped puzzles for one difficulty. */
-export interface DifficultyStats {
+/**
+ * Solved and dropped puzzles for one difficulty. A type alias, not an
+ * interface, so game storage accepts it as JSON.
+ */
+export type DifficultyStats = {
   readonly solved: number;
   readonly dropped: number;
-}
+};
 
 /** Solved and dropped counts per difficulty. Plain JSON, for game storage. */
 export type Stats = Readonly<Record<Difficulty, DifficultyStats>>;

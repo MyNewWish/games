@@ -17,11 +17,11 @@ export const manifest: GameManifest = {
   },
   controls: {
     touch:
-      'Tap a cell, then tap a number on the pad to fill it in, or Erase to clear it. Givens are locked. Tap Hint when stuck. Tap Easy, Medium or Hard to switch; each keeps its own game.',
+      'Tap a cell, then tap a number on the pad to fill it in, or Erase to clear it. Givens are locked. Tap Hint when stuck. Tap Easy, Medium or Hard to switch; each keeps its own game. Once solved, tap Next or Continue for the difficulty you want. Tap Stats to see solved and dropped puzzles.',
     keyboard:
-      'Move with the arrow keys or W, A, S, D. Press 1 to 9 to fill the cell, and 0, Backspace or Delete to clear it. Press H for a hint. Press Enter for a new puzzle once solved. Tab to Easy, Medium or Hard to switch difficulty; each keeps its own game.',
+      'Move with the arrow keys or W, A, S, D. Press 1 to 9 to fill the cell, and 0, Backspace or Delete to clear it. Press H for a hint. Once solved, press 1, 2 or 3 for an Easy, Medium or Hard puzzle, or Enter for the same difficulty again. Tab to Easy, Medium or Hard to switch difficulty; each keeps its own game.',
     mouse:
-      'Click a cell, then click a number on the pad to fill it in, or Erase to clear it. Click Hint when stuck. Click Easy, Medium or Hard to switch; each keeps its own game.',
+      'Click a cell, then click a number on the pad to fill it in, or Erase to clear it. Click Hint when stuck. Click Easy, Medium or Hard to switch; each keeps its own game. Once solved, click Next or Continue for the difficulty you want. Click Stats to see solved and dropped puzzles.',
   },
   orientation: 'any',
   load: () => import('./game'),

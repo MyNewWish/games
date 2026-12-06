@@ -220,9 +220,12 @@
   inset: auto 0 12px;
   margin: 0 auto;
   width: fit-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 10px 16px;
   border-radius: 12px;
   background: rgb(31 42 55 / 0.92);
@@ -243,6 +246,125 @@
 
 .sudoku-message .sudoku-button {
   color: var(--sudoku-ink);
+}
+
+.sudoku-next {
+  display: flex;
+  gap: 8px;
+}
+
+.sudoku-next-button {
+  gap: 8px;
+  min-height: 44px;
+}
+
+.sudoku-message .sudoku-next-button.sudoku-primary {
+  border-color: #f0a020;
+  background: #f0a020;
+  color: #1f2a37;
+}
+
+/* Signal-style dots: ●○○ Easy, ●●○ Medium, ●●● Hard. */
+.sudoku-signal {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sudoku-signal-dot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.sudoku-signal-dot[data-lit='true'] {
+  background: currentcolor;
+}
+
+.sudoku-stats {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgb(31 42 55 / 0.45);
+}
+
+.sudoku-stats[hidden],
+.sudoku-stats-confirm[hidden] {
+  display: none;
+}
+
+.sudoku-stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min(300px, 100%);
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--sudoku-paper);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  animation: sudoku-pop 200ms ease-out;
+}
+
+.sudoku-stats-title {
+  margin: 0;
+  font-size: 20px;
+  text-align: center;
+}
+
+.sudoku-stats-table {
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.sudoku-stats-table th,
+.sudoku-stats-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--sudoku-line);
+  text-align: right;
+}
+
+.sudoku-stats-table th[scope='row'],
+.sudoku-stats-table th:first-child {
+  text-align: left;
+}
+
+.sudoku-stats-table th[scope='row'] {
+  font-weight: 600;
+}
+
+.sudoku-stats-table .sudoku-signal {
+  margin-right: 8px;
+}
+
+.sudoku-stats-table td {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.sudoku-stats-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sudoku-stats-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 2px solid var(--sudoku-line);
+  text-align: center;
+}
+
+.sudoku-stats-confirm p {
+  margin: 0;
+  font-weight: 600;
 }
 
 .sudoku[data-solved='true'] .sudoku-board {
@@ -279,6 +401,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sudoku-message,
+  .sudoku-stats-card,
   .sudoku-cell.sudoku-hinted,
   .sudoku[data-solved='true'] .sudoku-board {
     animation: none;
