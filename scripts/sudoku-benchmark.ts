@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { build } from 'vite';
+import { generate } from '../src/games/sudoku/generator.ts';
 import { grade, type Tier } from '../src/games/sudoku/grader.ts';
 import { countSolutions, type Grid } from '../src/games/sudoku/solver.ts';
 
@@ -55,6 +56,15 @@ const libraries: readonly Library[] = [
     entry: "export { generateSudoku } from 'sudoku-toolbox';",
     generate: async (level) =>
       (await import('sudoku-toolbox')).generateSudoku(level).puzzle,
+  },
+  {
+    name: 'ours (src/games/sudoku)',
+    entry: `export { generate } from ${JSON.stringify(
+      join(import.meta.dirname, '..', 'src', 'games', 'sudoku', 'generator.ts')
+        .split('\\')
+        .join('/'),
+    )};`,
+    generate: (level) => generate(level).givens,
   },
 ];
 
