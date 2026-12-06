@@ -337,7 +337,7 @@
   min-height: 44px;
 }
 
-.sudoku-message .sudoku-next-button.sudoku-primary {
+.sudoku-next-button.sudoku-primary {
   border-color: #f0a020;
   background: #f0a020;
   color: #1f2a37;
@@ -478,12 +478,174 @@
   }
 }
 
+/* Celebration page: every 5th solve, and a gold one every 25th. */
+.sudoku-celebration {
+  --sudoku-celebration-from: #1d3b63;
+  --sudoku-celebration-to: #2f5f8f;
+  --sudoku-confetti-0: #f0a020;
+  --sudoku-confetti-1: #ff6b6b;
+  --sudoku-confetti-2: #4cc38a;
+  --sudoku-confetti-3: #6aa8ff;
+  --sudoku-confetti-4: #ffe066;
+
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+  background: linear-gradient(
+    160deg,
+    var(--sudoku-celebration-from),
+    var(--sudoku-celebration-to)
+  );
+  animation: sudoku-fade-in 250ms ease-out;
+}
+
+.sudoku-celebration[data-kind='big'] {
+  --sudoku-celebration-from: #3a1458;
+  --sudoku-celebration-to: #8a4b0f;
+  --sudoku-confetti-0: #ffd700;
+  --sudoku-confetti-1: #ffb347;
+  --sudoku-confetti-2: #fff3b0;
+  --sudoku-confetti-3: #e0a8ff;
+  --sudoku-confetti-4: #ffffff;
+}
+
+.sudoku-celebration[hidden] {
+  display: none;
+}
+
+.sudoku-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sudoku-confetti-piece {
+  position: absolute;
+  top: -16px;
+  left: var(--sudoku-x);
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--sudoku-confetti-0);
+  opacity: 0;
+  animation: sudoku-confetti-fall var(--sudoku-fall) linear var(--sudoku-delay)
+    forwards;
+}
+
+.sudoku-confetti-piece[data-color='1'] {
+  background: var(--sudoku-confetti-1);
+}
+
+.sudoku-confetti-piece[data-color='2'] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sudoku-confetti-2);
+}
+
+.sudoku-confetti-piece[data-color='3'] {
+  background: var(--sudoku-confetti-3);
+}
+
+.sudoku-confetti-piece[data-color='4'] {
+  height: 6px;
+  background: var(--sudoku-confetti-4);
+}
+
+.sudoku-celebration-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--sudoku-paper);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.35);
+  animation: sudoku-burst 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.sudoku-celebration[data-kind='big'] .sudoku-celebration-card {
+  border: 3px solid #ffd700;
+  animation:
+    sudoku-burst 450ms cubic-bezier(0.2, 1.4, 0.4, 1),
+    sudoku-shine 1.6s ease-in-out 450ms 3;
+}
+
+.sudoku-celebration-title {
+  margin: 0;
+  font-size: 26px;
+  text-align: center;
+}
+
+.sudoku-celebration[data-kind='big'] .sudoku-celebration-title {
+  color: #8a4b0f;
+  font-size: 30px;
+}
+
+.sudoku-celebration .sudoku-next {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+@keyframes sudoku-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--sudoku-drift), calc(100cqh + 32px))
+      rotate(var(--sudoku-spin));
+  }
+}
+
+@keyframes sudoku-burst {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes sudoku-shine {
+  50% {
+    box-shadow:
+      0 12px 36px rgb(0 0 0 / 0.35),
+      0 0 0 10px rgb(255 215 0 / 0.45);
+  }
+}
+
+/* Calmer: confetti fades in where it lies instead of falling. */
+@keyframes sudoku-confetti-settle {
+  to {
+    opacity: 0.8;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sudoku-message,
   .sudoku-stats-card,
   .sudoku-cell.sudoku-hinted,
-  .sudoku[data-solved='true'] .sudoku-board {
+  .sudoku[data-solved='true'] .sudoku-board,
+  .sudoku-celebration-card,
+  .sudoku-celebration[data-kind='big'] .sudoku-celebration-card {
     animation: none;
+  }
+
+  .sudoku-confetti-piece {
+    top: var(--sudoku-y);
+    animation: sudoku-confetti-settle 1.2s ease-in var(--sudoku-delay) forwards;
   }
 }
 

@@ -45,6 +45,52 @@ export const unitSound: SoundEffect = [659.25, 987.77].map((frequency, i) => ({
   volume: 0.3,
 }));
 
+/** One brassy fanfare note: a filtered sawtooth with a soft triangle under it. */
+const horn = (frequency: number, delay: number, duration: number) => [
+  {
+    wave: 'sawtooth' as const,
+    frequency,
+    duration,
+    delay,
+    volume: 0.22,
+    lowpass: 2200,
+  },
+  { wave: 'triangle' as const, frequency, duration, delay, volume: 0.3 },
+];
+
+/** A held major chord, rising from `root`, to end a fanfare on. */
+const chord = (root: number, delay: number, duration: number) =>
+  [1, 1.25, 1.5, 2].map((ratio) => ({
+    wave: 'sine' as const,
+    frequency: root * ratio,
+    duration,
+    delay,
+    volume: 0.18,
+  }));
+
+/**
+ * The celebration fanfare: a da-da-da-daa call (G, G, G, C) ending on a held C
+ * chord. A big milestone answers it with a second, higher call (C, E, G, high
+ * C) and holds the chord longer.
+ */
+export function fanfareSound(kind: 'normal' | 'big'): SoundEffect {
+  const call = [
+    ...horn(392, 0.05, 0.12),
+    ...horn(392, 0.2, 0.12),
+    ...horn(392, 0.35, 0.12),
+    ...horn(523.25, 0.5, 0.5),
+  ];
+  if (kind === 'normal') return [...call, ...chord(523.25, 0.95, 1.1)];
+  return [
+    ...call,
+    ...horn(523.25, 1.05, 0.12),
+    ...horn(659.25, 1.2, 0.12),
+    ...horn(783.99, 1.35, 0.12),
+    ...horn(1046.5, 1.5, 0.7),
+    ...chord(523.25, 2.1, 1.8),
+  ];
+}
+
 /** A rising arpeggio (C, E, G, C) with a held chord underneath. */
 export const winSound: SoundEffect = [
   ...[523.25, 659.25, 783.99, 1046.5].map((frequency, i) => ({

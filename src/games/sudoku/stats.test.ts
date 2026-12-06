@@ -56,6 +56,31 @@ describe('recordSolve', () => {
   });
 });
 
+describe('milestones from saved stats', () => {
+  const saved = (easy: number, medium: number, hard: number) =>
+    readStats({
+      easy: { solved: easy, dropped: 2 },
+      medium: { solved: medium, dropped: 0 },
+      hard: { solved: hard, dropped: 1 },
+    });
+
+  it('reports a big milestone when a saved total of 24 reaches 25', () => {
+    expect(recordSolve(saved(10, 9, 5), 'medium').milestone).toEqual({
+      solved: 25,
+      kind: 'big',
+    });
+  });
+
+  it('reports a normal milestone at 15 and none at 14 or 16', () => {
+    expect(recordSolve(saved(7, 7, 0), 'hard').milestone).toEqual({
+      solved: 15,
+      kind: 'normal',
+    });
+    expect(recordSolve(saved(6, 7, 0), 'hard').milestone).toBeUndefined();
+    expect(recordSolve(saved(8, 7, 0), 'hard').milestone).toBeUndefined();
+  });
+});
+
 describe('recordDrop', () => {
   it('counts a replaced puzzle the player moved in as dropped, per difficulty', () => {
     let stats = emptyStats();

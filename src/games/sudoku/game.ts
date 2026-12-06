@@ -29,6 +29,7 @@ import {
   clashSound,
   noteSound,
   placeSound,
+  fanfareSound,
   unitSound,
   winSound,
 } from './sounds';
@@ -171,6 +172,34 @@ const statsRows = (stats: Stats) =>
     )
     .join('');
 
+/** The icon + Next/Continue buttons offered after a solve, keys 1, 2 and 3. */
+const nextGroup = () =>
+  `<div class="sudoku-next" role="group" aria-label="Next puzzle">${difficultyList
+    .map(
+      (level, index) =>
+        `<button type="button" class="sudoku-button sudoku-next-button" data-next="${level}" title="${difficultyNames[level]} (${String(index + 1)})">${signal(level)}<span class="sudoku-next-label"></span></button>`,
+    )
+    .join('')}</div>`;
+
+/** Confetti for the celebration page; a big milestone gets more, for longer. */
+const confettiMarkup = (kind: Milestone['kind']) => {
+  const pieces = kind === 'big' ? 90 : 45;
+  const spread = kind === 'big' ? 4 : 1.2;
+  const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+  const seconds = (value: number) => `${value.toFixed(2)}s`;
+  return Array.from({ length: pieces }, (_, index) => {
+    const style = [
+      `--sudoku-x: ${percent(Math.random())}`,
+      `--sudoku-y: ${percent(Math.random() * 0.9)}`,
+      `--sudoku-drift: ${String(Math.round((Math.random() - 0.5) * 120))}px`,
+      `--sudoku-spin: ${String(Math.round(360 + Math.random() * 720))}deg`,
+      `--sudoku-delay: ${seconds(Math.random() * spread)}`,
+      `--sudoku-fall: ${seconds(2.2 + Math.random() * 1.6)}`,
+    ].join('; ');
+    return `<span class="sudoku-confetti-piece" data-color="${String(index % 5)}" style="${style}"></span>`;
+  }).join('');
+};
+
 /** The first empty cell, where the selection starts. */
 const firstEmpty = (state: GameState) =>
   Math.max(
@@ -207,14 +236,7 @@ function build(container: HTMLElement) {
         <div class="sudoku-generating" hidden>Generating…</div>
         <div class="sudoku-message" hidden>
           <p class="sudoku-message-text">Solved!</p>
-          <div class="sudoku-next" role="group" aria-label="Next puzzle">
-            ${difficultyList
-              .map(
-                (level, index) =>
-                  `<button type="button" class="sudoku-button sudoku-next-button" data-next="${level}" title="${difficultyNames[level]} (${String(index + 1)})">${signal(level)}<span class="sudoku-next-label"></span></button>`,
-              )
-              .join('')}
-          </div>
+          ${nextGroup()}
         </div>
       </div>
       <div class="sudoku-controls">
@@ -254,6 +276,17 @@ function build(container: HTMLElement) {
         </div>
       </div>
     </div>
+    <div class="sudoku-celebration" role="dialog" aria-modal="true" aria-labelledby="sudoku-celebration-title" hidden>
+      <div class="sudoku-confetti" aria-hidden="true"></div>
+      <div class="sudoku-celebration-card">
+        <h2 class="sudoku-celebration-title" id="sudoku-celebration-title"></h2>
+        <table class="sudoku-stats-table">
+          <thead><tr><th scope="col">Difficulty</th><th scope="col">Solved</th><th scope="col">Dropped</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        ${nextGroup()}
+      </div>
+    </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
   container.append(root);
   const find = (selector: string) => {
@@ -270,7 +303,11 @@ function build(container: HTMLElement) {
     board: find('.sudoku-board'),
     cells: [...root.querySelectorAll<HTMLElement>('.sudoku-cell')],
     message: find('.sudoku-message'),
-    next: find('.sudoku-next'),
+    nextGroups: [...root.querySelectorAll<HTMLElement>('.sudoku-next')],
+    celebration: find('.sudoku-celebration'),
+    celebrationTitle: find('.sudoku-celebration-title'),
+    celebrationBody: find('.sudoku-celebration tbody'),
+    confetti: find('.sudoku-confetti'),
     nextButtons: [...root.querySelectorAll<HTMLElement>('[data-next]')],
     statsOpen: find('.sudoku-stats-open'),
     stats: find('.sudoku-stats'),
@@ -280,7 +317,7 @@ function build(container: HTMLElement) {
     confirm: find('.sudoku-stats-confirm'),
     confirmYes: find('.sudoku-stats-confirm-yes'),
     confirmNo: find('.sudoku-stats-confirm-no'),
-    /** Everything behind the stats dialog, made inert while it's open. */
+    /** Everything behind a dialog, made inert while it's open. */
     behind: [
       find('.sudoku-bar'),
       find('.sudoku-hint-text'),
@@ -310,6 +347,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   /** The cell the last hint pointed at, highlighted until the next action. */
   let hinted: number | undefined;
   let stats = readStats(ctx.storage.get(statsKey));
+  /** The milestone being celebrated; its page shows instead of the win panel. */
+  let celebrating: Milestone | undefined;
 
   const save = () => {
     if (generating) return;
@@ -389,13 +428,43 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.root.classList.toggle('sudoku-notes-mode', notesMode);
     ui.notesToggle.setAttribute('aria-pressed', String(notesMode));
     ui.undo.toggleAttribute('disabled', generating || !hasMove || solved());
-    ui.message.hidden = generating || !solved();
-    if (!ui.message.hidden) renderNext();
+    const won = !generating && solved();
+    if (!won) celebrating = undefined;
+    ui.message.hidden = !won || celebrating !== undefined;
+    ui.celebration.hidden = celebrating === undefined;
+    const dialogOpen = celebrating !== undefined || !ui.stats.hidden;
+    ui.behind.forEach((element) => {
+      element.inert = dialogOpen;
+    });
+    if (won) renderNext();
   };
 
-  /** Hook for the celebration page (#48); for now it's announced. */
+  /** The button that plays on at the solved difficulty, in the panel showing. */
+  const focusNext = () => {
+    const panel = celebrating ? ui.celebration : ui.message;
+    panel
+      .querySelector<HTMLElement>(`[data-next="${state.difficulty}"]`)
+      ?.focus();
+  };
+
+  /** Shows the celebration page instead of the win panel, with a fanfare. */
   const reachMilestone = (milestone: Milestone) => {
+    celebrating = milestone;
+    ui.celebration.dataset.kind = milestone.kind;
+    ui.celebrationTitle.textContent = `${String(milestone.solved)} puzzles solved!`;
+    ui.celebrationBody.innerHTML = statsRows(stats);
+    ui.confetti.innerHTML = confettiMarkup(milestone.kind);
     ui.announcer.textContent = `${String(milestone.solved)} puzzles solved! ${ui.announcer.textContent}`;
+  };
+
+  /** Escape leaves the celebration page for the plain win panel. */
+  const onCelebrationKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    celebrating = undefined;
+    ui.confetti.innerHTML = '';
+    render();
+    focusNext();
   };
 
   const clearHint = () => {
@@ -417,9 +486,11 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     const completed = newlyCompleted(before, after);
     const digit = String(valueAt(state, selected));
     if (after.solved) {
-      ctx.sound.play(winSound);
       const result = recordSolve(stats, state.difficulty);
       setStats(result.stats);
+      ctx.sound.play(
+        result.milestone ? fanfareSound(result.milestone.kind) : winSound,
+      );
       ui.announcer.textContent = `Solved! Press 1, 2 or 3 for an Easy, Medium or Hard puzzle, or Enter for ${difficultyNames[state.difficulty]}.`;
       if (result.milestone) reachMilestone(result.milestone);
     } else if (!sound) {
@@ -435,6 +506,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     }
     render();
     save();
+    if (after.solved) focusNext();
   };
 
   const enter = (digit: number) => {
@@ -534,6 +606,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   /** Picks the next puzzle after a solve: continues a saved game or starts one. */
   const pickNext = (level: Difficulty) => {
     if (generating || !solved()) return;
+    celebrating = undefined;
+    ui.confetti.innerHTML = '';
     open(level);
   };
 
@@ -674,7 +748,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   ui.undo.addEventListener('click', takeBack);
   ui.hint.addEventListener('click', showHint);
   window.addEventListener('keydown', onUndoKey);
-  ui.next.addEventListener('click', onNext);
+  ui.nextGroups.forEach((group) => {
+    group.addEventListener('click', onNext);
+  });
+  ui.celebration.addEventListener('keydown', onCelebrationKey);
   ui.statsOpen.addEventListener('click', openStats);
   ui.statsClose.addEventListener('click', closeStats);
   ui.statsReset.addEventListener('click', askReset);
@@ -696,7 +773,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       ui.undo.removeEventListener('click', takeBack);
       ui.hint.removeEventListener('click', showHint);
       window.removeEventListener('keydown', onUndoKey);
-      ui.next.removeEventListener('click', onNext);
+      ui.nextGroups.forEach((group) => {
+        group.removeEventListener('click', onNext);
+      });
+      ui.celebration.removeEventListener('keydown', onCelebrationKey);
       ui.statsOpen.removeEventListener('click', openStats);
       ui.statsClose.removeEventListener('click', closeStats);
       ui.statsReset.removeEventListener('click', askReset);
