@@ -283,6 +283,7 @@ export function status(state: GameState): Status {
  * `notes` holds each cell's noted digits (`'147'`, or `''` for none).
  * `history` holds one string per move, oldest first: the cells it changed as
  * `index-entry-notes` before the move, joined by commas (`'0-0-,9-0-47'`).
+ * Only the most recent `savedMoves` moves are kept, so a save stays small.
  */
 export interface SavedGame {
   readonly difficulty: Difficulty;
@@ -293,6 +294,9 @@ export interface SavedGame {
   readonly history: readonly string[];
 }
 
+/** How many of the most recent moves a save keeps for undo. */
+export const savedMoves = 200;
+
 export function serialize(state: GameState): SavedGame {
   return {
     difficulty: state.difficulty,
@@ -300,14 +304,16 @@ export function serialize(state: GameState): SavedGame {
     solution: state.solution.join(''),
     entries: state.entries.join(''),
     notes: state.notes.map(writeNotes),
-    history: state.history.map((move) =>
-      move
-        .map(
-          (cell) =>
-            `${String(cell.index)}-${String(cell.entry)}-${writeNotes(cell.notes)}`,
-        )
-        .join(','),
-    ),
+    history: state.history
+      .slice(-savedMoves)
+      .map((move) =>
+        move
+          .map(
+            (cell) =>
+              `${String(cell.index)}-${String(cell.entry)}-${writeNotes(cell.notes)}`,
+          )
+          .join(','),
+      ),
   };
 }
 

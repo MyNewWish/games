@@ -267,6 +267,19 @@ describe('save and restore', () => {
     expect(notesAt(undo(undo(restored)), at(1, 2))).toEqual([9]);
   });
 
+  it('saves only the most recent 200 moves for undo', () => {
+    let game = fresh();
+    for (let i = 0; i < 205; i++) game = toggleNote(game, at(1, 1), 7);
+    const restored = roundTrip(game);
+    if (!restored) throw new Error('not restored');
+    expect(notesAt(restored, at(1, 1))).toEqual([7]);
+    let back = restored;
+    for (let i = 0; i < 200; i++) back = undo(back);
+    // 200 undos from 205 toggles leaves 5 toggles: the note is on.
+    expect(status(back).hasMove).toBe(false);
+    expect(notesAt(back, at(1, 1))).toEqual([7]);
+  });
+
   it('restores a save made before notes and undo, with neither', () => {
     const { difficulty, givens, solution, entries } = serialize(midGame());
     const restored = restore({ difficulty, givens, solution, entries });
