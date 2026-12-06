@@ -4,7 +4,9 @@ import {
   erase,
   newGame,
   place,
+  readDifficulty,
   restore,
+  resume,
   serialize,
   startGame,
   status,
@@ -147,5 +149,44 @@ describe('newGame', () => {
     expect(newGame('easy', random)).toEqual(game);
     expect(game.difficulty).toBe('easy');
     expect(status(game).solved).toBe(false);
+  });
+});
+
+describe('resume', () => {
+  it('gives back the saved game of the asked difficulty', () => {
+    const game = place(fresh(), at(1, 1), 4);
+    expect(resume(serialize(game), 'easy')).toEqual(game);
+  });
+
+  it('ignores a saved game of another difficulty', () => {
+    expect(resume(serialize(fresh()), 'hard')).toBeUndefined();
+  });
+
+  it('ignores a solved game', () => {
+    let game = fresh();
+    [...euler01Solution].forEach((digit, index) => {
+      game = place(game, index, Number(digit));
+    });
+    expect(status(game).solved).toBe(true);
+    expect(resume(serialize(game), 'easy')).toBeUndefined();
+  });
+
+  it('ignores missing or damaged data', () => {
+    expect(resume(undefined, 'easy')).toBeUndefined();
+    expect(resume({ difficulty: 'easy' }, 'easy')).toBeUndefined();
+  });
+});
+
+describe('readDifficulty', () => {
+  it('reads Easy, Medium and Hard', () => {
+    expect(readDifficulty('easy')).toBe('easy');
+    expect(readDifficulty('medium')).toBe('medium');
+    expect(readDifficulty('hard')).toBe('hard');
+  });
+
+  it('rejects anything else', () => {
+    expect(readDifficulty('expert')).toBeUndefined();
+    expect(readDifficulty(2)).toBeUndefined();
+    expect(readDifficulty(undefined)).toBeUndefined();
   });
 });

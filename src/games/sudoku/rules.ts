@@ -116,6 +116,25 @@ export function restore(saved: unknown): GameState | undefined {
   return { difficulty, givens, solution, entries };
 }
 
+/**
+ * The saved game to carry on with for `difficulty`: the restored game if it
+ * is that difficulty and not yet solved, otherwise `undefined`.
+ */
+export function resume(
+  saved: unknown,
+  difficulty: Difficulty,
+): GameState | undefined {
+  const game = restore(saved);
+  return game && game.difficulty === difficulty && !status(game).solved
+    ? game
+    : undefined;
+}
+
+/** Reads a stored difficulty, or `undefined` if it isn't one. */
+export function readDifficulty(value: unknown): Difficulty | undefined {
+  return difficulties.find((level) => level === value);
+}
+
 function readGrid(value: unknown): Grid | undefined {
   return typeof value === 'string' && /^[0-9]{81}$/.test(value)
     ? parseGrid(value)
