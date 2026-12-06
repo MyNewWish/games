@@ -4,9 +4,9 @@ import {
   digitOf,
   isConsistent,
   type Grid,
-} from './grid';
+} from './grid.ts';
 
-export { parseGrid, type Grid } from './grid';
+export { parseGrid, type Grid } from './grid.ts';
 
 /**
  * Counts a puzzle's solutions, stopping at the second: 0 (impossible),

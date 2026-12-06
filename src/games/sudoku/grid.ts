@@ -44,7 +44,9 @@ export const peers: readonly (readonly number[])[] = range(81).map((index) => {
 export function parseGrid(text: string): Grid | undefined {
   const chars = text.replace(/\s/g, '');
   if (!/^[0-9.]{81}$/.test(chars)) return undefined;
-  return [...chars].map((char) => (char === '.' ? 0 : Number(char)));
+  return Array.from({ length: 81 }, (_, i) =>
+    chars[i] === '.' ? 0 : Number(chars[i]),
+  );
 }
 
 /** Digits not yet used by any peer of the cell, as a bitmask. */

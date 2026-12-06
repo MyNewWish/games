@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countSolutions, parseGrid, solve } from './solver';
+import { countSolutions, parseGrid, solve } from './solver.ts';
 
 /** Project Euler problem 96, grid 01: a published puzzle with one solution. */
 const euler01 =
