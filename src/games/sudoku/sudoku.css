@@ -42,16 +42,23 @@
   color: var(--sudoku-accent);
 }
 
+/* On a narrow screen New puzzle and Stats wrap below the difficulties. */
 .sudoku-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
 }
 
-.sudoku-levels {
+.sudoku-levels,
+.sudoku-actions {
   display: flex;
   gap: 4px;
+}
+
+.sudoku-actions {
+  gap: 10px;
 }
 
 .sudoku-level[aria-pressed='true'] {
@@ -73,6 +80,7 @@
   font: inherit;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 

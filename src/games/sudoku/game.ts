@@ -220,8 +220,10 @@ function build(container: HTMLElement) {
           )
           .join('')}
       </div>
-      <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
-      <button type="button" class="sudoku-button sudoku-stats-open" aria-haspopup="dialog">Stats</button>
+      <div class="sudoku-actions">
+        <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
+        <button type="button" class="sudoku-button sudoku-stats-open" aria-haspopup="dialog">Stats</button>
+      </div>
     </div>
     <p class="sudoku-hint-text"></p>
     <div class="sudoku-main">
