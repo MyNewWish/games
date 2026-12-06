@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hintMessage } from './hint-message.ts';
+import { hintMessage } from './messages.ts';
 
 /** Cell index from 1-based row and column. */
 const at = (row: number, col: number) => (row - 1) * 9 + (col - 1);

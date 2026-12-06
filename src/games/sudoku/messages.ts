@@ -1,5 +1,15 @@
 import { colOf, rowOf } from './grid.ts';
-import type { Hint } from './rules.ts';
+import type { Difficulty, Hint, Unit } from './rules.ts';
+
+export const difficultyNames: Readonly<Record<Difficulty, string>> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+/** A unit as the player reads it: "Row 1", "Column 9", "Box 3". */
+export const unitName = (unit: Unit) =>
+  `${unit.kind === 'row' ? 'Row' : unit.kind === 'column' ? 'Column' : 'Box'} ${String(unit.index + 1)}`;
 
 /** A hint as a short sentence for the player. */
 export function hintMessage(hint: Hint): string {

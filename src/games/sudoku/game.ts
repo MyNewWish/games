@@ -22,28 +22,21 @@ import {
   valueAt,
   type Difficulty,
   type GameState,
-  type Status,
-  type Unit,
 } from './rules';
+import { createCelebration, nextGroup } from './celebration';
 import { boxOf, colOf, rowOf } from './grid';
-import { hintMessage } from './hint-message';
+import { difficultyNames, hintMessage } from './messages';
+import { moveFeedback } from './move-feedback';
 import { createPuzzleSource } from './puzzle-source';
-import {
-  clashSound,
-  noteSound,
-  placeSound,
-  fanfareSound,
-  unitSound,
-  winSound,
-} from './sounds';
+import { noteSound, placeSound } from './sounds';
 import {
   emptyStats,
   readStats,
   recordDrop,
   recordSolve,
-  type Milestone,
   type Stats,
 } from './stats';
+import { createStatsDialog } from './stats-dialog';
 import './sudoku.css';
 
 /**
@@ -68,11 +61,11 @@ const blankGame = (difficulty: Difficulty): GameState =>
     difficulty,
   );
 
-const difficultyNames: Record<Difficulty, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-};
+const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+type Digit = (typeof digits)[number];
+
+/** A digit key's action: enter it, or pick a difficulty after a solve. */
+type DigitAction = `digit-${Digit}`;
 
 type Action =
   | 'up'
@@ -83,9 +76,22 @@ type Action =
   | 'confirm'
   | 'notes'
   | 'hint'
-  | `digit-${number}`;
+  | DigitAction;
 
-const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const digitActions: Readonly<Record<DigitAction, Digit>> = {
+  'digit-1': 1,
+  'digit-2': 2,
+  'digit-3': 3,
+  'digit-4': 4,
+  'digit-5': 5,
+  'digit-6': 6,
+  'digit-7': 7,
+  'digit-8': 8,
+  'digit-9': 9,
+};
+
+const isDigitAction = (action: Action): action is DigitAction =>
+  action in digitActions;
 
 const keyMap: Readonly<Record<string, Action>> = {
   ArrowUp: 'up',
@@ -104,7 +110,10 @@ const keyMap: Readonly<Record<string, Action>> = {
   ' ': 'confirm',
   h: 'hint',
   ...Object.fromEntries(
-    digits.map((digit) => [String(digit), `digit-${String(digit)}`]),
+    Object.entries(digitActions).map(([action, digit]) => [
+      String(digit),
+      action,
+    ]),
   ),
 };
 
@@ -126,18 +135,6 @@ function describeCell(
   return `${where}: ${String(value)}${given}${clash}`;
 }
 
-const unitName = (unit: Unit) =>
-  `${unit.kind === 'row' ? 'Row' : unit.kind === 'column' ? 'Column' : 'Box'} ${String(unit.index + 1)}`;
-
-/** Units complete after a move but not before it. */
-const newlyCompleted = (before: Status, after: Status) =>
-  after.completed.filter(
-    (unit) =>
-      !before.completed.some(
-        (old) => old.kind === unit.kind && old.index === unit.index,
-      ),
-  );
-
 /** The 3×3 pencil marks of an empty cell; blanks keep each digit in its place. */
 const notesMarkup = (notes: readonly number[], highlight: number) =>
   `<span class="sudoku-notes" aria-hidden="true">${digits
@@ -147,54 +144,6 @@ const notesMarkup = (notes: readonly number[], highlight: number) =>
         : '<span class="sudoku-note"></span>',
     )
     .join('')}</span>`;
-
-/** Signal-style dots: ●○○ for Easy, ●●○ for Medium, ●●● for Hard. */
-const signal = (level: Difficulty) => {
-  const lit = difficulties.indexOf(level) + 1;
-  return `<span class="sudoku-signal" aria-hidden="true">${[1, 2, 3]
-    .map(
-      (dot) =>
-        `<span class="sudoku-signal-dot" data-lit="${String(dot <= lit)}"></span>`,
-    )
-    .join('')}</span>`;
-};
-
-/** The solved/dropped table, one row per difficulty. */
-const statsRows = (stats: Stats) =>
-  difficulties
-    .map(
-      (level) =>
-        `<tr><th scope="row">${signal(level)}${difficultyNames[level]}</th><td>${String(stats[level].solved)}</td><td>${String(stats[level].dropped)}</td></tr>`,
-    )
-    .join('');
-
-/** The icon + Next/Continue buttons offered after a solve, keys 1, 2 and 3. */
-const nextGroup = () =>
-  `<div class="sudoku-next" role="group" aria-label="Next puzzle">${difficulties
-    .map(
-      (level, index) =>
-        `<button type="button" class="sudoku-button sudoku-next-button" data-next="${level}" title="${difficultyNames[level]} (${String(index + 1)})">${signal(level)}<span class="sudoku-next-label"></span></button>`,
-    )
-    .join('')}</div>`;
-
-/** Confetti for the celebration page; a big milestone gets more, for longer. */
-const confettiMarkup = (kind: Milestone['kind']) => {
-  const pieces = kind === 'big' ? 90 : 45;
-  const spread = kind === 'big' ? 4 : 1.2;
-  const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
-  const seconds = (value: number) => `${value.toFixed(2)}s`;
-  return Array.from({ length: pieces }, (_, index) => {
-    const style = [
-      `--sudoku-x: ${percent(Math.random())}`,
-      `--sudoku-y: ${percent(Math.random() * 0.9)}`,
-      `--sudoku-drift: ${String(Math.round((Math.random() - 0.5) * 120))}px`,
-      `--sudoku-spin: ${String(Math.round(360 + Math.random() * 720))}deg`,
-      `--sudoku-delay: ${seconds(Math.random() * spread)}`,
-      `--sudoku-fall: ${seconds(2.2 + Math.random() * 1.6)}`,
-    ].join('; ');
-    return `<span class="sudoku-confetti-piece" data-color="${String(index % 5)}" style="${style}"></span>`;
-  }).join('');
-};
 
 /** The first empty cell, where the selection starts. */
 const firstEmpty = (state: GameState) =>
@@ -254,37 +203,6 @@ function build(container: HTMLElement) {
       </div>
       </div>
     </div>
-    <div class="sudoku-stats" role="dialog" aria-modal="true" aria-labelledby="sudoku-stats-title" hidden>
-      <div class="sudoku-stats-card">
-        <h2 class="sudoku-stats-title" id="sudoku-stats-title">Stats</h2>
-        <table class="sudoku-stats-table">
-          <thead><tr><th scope="col">Difficulty</th><th scope="col">Solved</th><th scope="col">Dropped</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <div class="sudoku-stats-actions">
-          <button type="button" class="sudoku-button sudoku-stats-reset">Reset stats</button>
-          <button type="button" class="sudoku-button sudoku-stats-close">Close</button>
-        </div>
-        <div class="sudoku-stats-confirm" role="alertdialog" aria-labelledby="sudoku-stats-confirm-text" hidden>
-          <p id="sudoku-stats-confirm-text">Reset all stats? This can't be undone.</p>
-          <div class="sudoku-stats-actions">
-            <button type="button" class="sudoku-button sudoku-stats-confirm-yes">Reset</button>
-            <button type="button" class="sudoku-button sudoku-stats-confirm-no">Cancel</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="sudoku-celebration" role="dialog" aria-modal="true" aria-labelledby="sudoku-celebration-title" hidden>
-      <div class="sudoku-confetti" aria-hidden="true"></div>
-      <div class="sudoku-celebration-card">
-        <h2 class="sudoku-celebration-title" id="sudoku-celebration-title"></h2>
-        <table class="sudoku-stats-table">
-          <thead><tr><th scope="col">Difficulty</th><th scope="col">Solved</th><th scope="col">Dropped</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        ${nextGroup()}
-      </div>
-    </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
   container.append(root);
   const find = (selector: string) => {
@@ -301,20 +219,7 @@ function build(container: HTMLElement) {
     board: find('.sudoku-board'),
     cells: [...root.querySelectorAll<HTMLElement>('.sudoku-cell')],
     message: find('.sudoku-message'),
-    nextGroups: [...root.querySelectorAll<HTMLElement>('.sudoku-next')],
-    celebration: find('.sudoku-celebration'),
-    celebrationTitle: find('.sudoku-celebration-title'),
-    celebrationBody: find('.sudoku-celebration tbody'),
-    confetti: find('.sudoku-confetti'),
-    nextButtons: [...root.querySelectorAll<HTMLElement>('[data-next]')],
     statsOpen: find('.sudoku-stats-open'),
-    stats: find('.sudoku-stats'),
-    statsBody: find('.sudoku-stats tbody'),
-    statsReset: find('.sudoku-stats-reset'),
-    statsClose: find('.sudoku-stats-close'),
-    confirm: find('.sudoku-stats-confirm'),
-    confirmYes: find('.sudoku-stats-confirm-yes'),
-    confirmNo: find('.sudoku-stats-confirm-no'),
     /** Everything behind a dialog, made inert while it's open. */
     behind: [
       find('.sudoku-bar'),
@@ -332,6 +237,9 @@ function build(container: HTMLElement) {
 
 export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const ui = build(container);
+  /** Aborted on unmount, removing every DOM listener added here. */
+  const listeners = new AbortController();
+  const { signal } = listeners;
   const puzzles = createPuzzleSource();
   let difficulty: Difficulty =
     readDifficulty(ctx.storage.get(levelKey)) ?? 'easy';
@@ -345,8 +253,26 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   /** The cell the last hint pointed at, highlighted until the next action. */
   let hinted: number | undefined;
   let stats = readStats(ctx.storage.get(statsKey));
-  /** The milestone being celebrated; its page shows instead of the win panel. */
-  let celebrating: Milestone | undefined;
+
+  const statsDialog = createStatsDialog({
+    opener: ui.statsOpen,
+    behind: ui.behind,
+    onReset: () => {
+      setStats(emptyStats());
+      ui.announcer.textContent = 'Stats reset.';
+    },
+    signal,
+  });
+  /** The milestone page; it shows instead of the win panel. */
+  const celebration = createCelebration({
+    onDismiss: () => {
+      render();
+      focusNext();
+    },
+    signal,
+  });
+  ui.announcer.before(statsDialog.element, celebration.element);
+  const nextButtons = [...ui.root.querySelectorAll<HTMLElement>('[data-next]')];
 
   const save = () => {
     if (generating) return;
@@ -356,7 +282,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const setStats = (next: Stats) => {
     stats = next;
     ctx.storage.set(statsKey, stats);
-    ui.statsBody.innerHTML = statsRows(stats);
+    statsDialog.update(stats);
   };
 
   const solved = () => status(state).solved;
@@ -369,7 +295,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   /** Labels the win panel's buttons: Next, or Continue for a saved game. */
   const renderNext = () => {
-    ui.nextButtons.forEach((button) => {
+    nextButtons.forEach((button) => {
       const level = readDifficulty(button.dataset.next);
       if (!level) return;
       const label = canContinue(level) ? 'Continue' : 'Next';
@@ -427,10 +353,9 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.notesToggle.setAttribute('aria-pressed', String(notesMode));
     ui.undo.toggleAttribute('disabled', generating || !hasMove || solved());
     const won = !generating && solved();
-    if (!won) celebrating = undefined;
-    ui.message.hidden = !won || celebrating !== undefined;
-    ui.celebration.hidden = celebrating === undefined;
-    const dialogOpen = celebrating !== undefined || !ui.stats.hidden;
+    if (!won) celebration.hide();
+    ui.message.hidden = !won || celebration.isOpen();
+    const dialogOpen = celebration.isOpen() || statsDialog.isOpen();
     ui.behind.forEach((element) => {
       element.inert = dialogOpen;
     });
@@ -439,30 +364,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   /** The button that plays on at the solved difficulty, in the panel showing. */
   const focusNext = () => {
-    const panel = celebrating ? ui.celebration : ui.message;
+    const panel = celebration.isOpen() ? celebration.element : ui.message;
     panel
       .querySelector<HTMLElement>(`[data-next="${state.difficulty}"]`)
       ?.focus();
-  };
-
-  /** Shows the celebration page instead of the win panel, with a fanfare. */
-  const reachMilestone = (milestone: Milestone) => {
-    celebrating = milestone;
-    ui.celebration.dataset.kind = milestone.kind;
-    ui.celebrationTitle.textContent = `${String(milestone.solved)} puzzles solved!`;
-    ui.celebrationBody.innerHTML = statsRows(stats);
-    ui.confetti.innerHTML = confettiMarkup(milestone.kind);
-    ui.announcer.textContent = `${String(milestone.solved)} puzzles solved! ${ui.announcer.textContent}`;
-  };
-
-  /** Escape leaves the celebration page for the plain win panel. */
-  const onCelebrationKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    celebrating = undefined;
-    ui.confetti.innerHTML = '';
-    render();
-    focusNext();
   };
 
   const clearHint = () => {
@@ -470,38 +375,30 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.hintText.textContent = '';
   };
 
-  /**
-   * Makes a move. Its own sound plays unless something bigger happened: a
-   * solve, a new clash or a completed row, column or box. A move without a
-   * sound (undo) stays quiet.
-   */
+  /** Makes a move, with the sound and announcement `moveFeedback` picks. */
   const apply = (next: GameState, sound?: SoundEffect) => {
     if (generating || next === state || solved()) return;
     clearHint();
     const before = status(state);
     state = next;
     const after = status(state);
-    const completed = newlyCompleted(before, after);
-    const digit = String(valueAt(state, selected));
-    if (after.solved) {
-      const result = recordSolve(stats, state.difficulty);
-      setStats(result.stats);
-      ctx.sound.play(
-        result.milestone ? fanfareSound(result.milestone.kind) : winSound,
-      );
-      ui.announcer.textContent = `Solved! Press 1, 2 or 3 for an Easy, Medium or Hard puzzle, or Enter for ${difficultyNames[state.difficulty]}.`;
-      if (result.milestone) reachMilestone(result.milestone);
-    } else if (!sound) {
-      // Undo: no sound.
-    } else if (after.clashes.some((cell) => !before.clashes.includes(cell))) {
-      ctx.sound.play(clashSound);
-      ui.announcer.textContent = `${digit} clashes with another ${digit}.`;
-    } else if (completed.length > 0) {
-      ctx.sound.play(unitSound);
-      ui.announcer.textContent = `${completed.map(unitName).join(', ')} complete.`;
-    } else {
-      ctx.sound.play(sound);
+    const solve = after.solved
+      ? recordSolve(stats, state.difficulty)
+      : undefined;
+    if (solve) setStats(solve.stats);
+    const feedback = moveFeedback({
+      before,
+      after,
+      digit: valueAt(state, selected),
+      sound,
+      difficulty: state.difficulty,
+      milestone: solve?.milestone,
+    });
+    if (feedback.sound) ctx.sound.play(feedback.sound);
+    if (feedback.announcement !== undefined) {
+      ui.announcer.textContent = feedback.announcement;
     }
+    if (solve?.milestone) celebration.show(solve.milestone, stats);
     render();
     save();
     if (after.solved) focusNext();
@@ -605,8 +502,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   /** Picks the next puzzle after a solve: continues a saved game or starts one. */
   const pickNext = (level: Difficulty) => {
     if (generating || !solved()) return;
-    celebrating = undefined;
-    ui.confetti.innerHTML = '';
+    celebration.hide();
     open(level);
   };
 
@@ -664,11 +560,13 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   ctx.input.onKeys(keyMap, (action) => {
     ui.root.classList.add('sudoku-keyboard');
-    if (generating || !ui.stats.hidden) return;
+    if (generating || statsDialog.isOpen()) return;
     if (solved()) {
       if (action === 'confirm') pickNext(state.difficulty);
-      const pick = difficulties[Number(action.slice(6)) - 1];
-      if (action.startsWith('digit-') && pick) pickNext(pick);
+      if (isDigitAction(action)) {
+        const pick = difficulties[digitActions[action] - 1];
+        if (pick) pickNext(pick);
+      }
       return;
     }
     if (action === 'up') move(-1, 0);
@@ -678,7 +576,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'erase') clear();
     else if (action === 'notes') toggleNotesMode();
     else if (action === 'hint') showHint();
-    else if (action.startsWith('digit-')) enter(Number(action.slice(6)));
+    else if (isDigitAction(action)) enter(digitActions[action]);
   });
 
   const onPad = (event: Event) => {
@@ -704,59 +602,18 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     if (level) pickNext(level);
   };
 
-  const showStats = (visible: boolean) => {
-    ui.stats.hidden = !visible;
-    ui.confirm.hidden = true;
-    ui.behind.forEach((element) => {
-      element.inert = visible;
-    });
-    (visible ? ui.statsClose : ui.statsOpen).focus();
-  };
-  const openStats = () => {
-    showStats(true);
-  };
-  const closeStats = () => {
-    showStats(false);
-  };
-  const askReset = () => {
-    ui.confirm.hidden = false;
-    ui.confirmNo.focus();
-  };
-  const cancelReset = () => {
-    ui.confirm.hidden = true;
-    ui.statsReset.focus();
-  };
-  const resetStats = () => {
-    setStats(emptyStats());
-    ui.confirm.hidden = true;
-    ui.statsClose.focus();
-    ui.announcer.textContent = 'Stats reset.';
-  };
-  const onStatsKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    if (ui.confirm.hidden) closeStats();
-    else cancelReset();
-  };
-
-  ui.statsBody.innerHTML = statsRows(stats);
-  ui.levels.addEventListener('click', onLevel);
-  ui.pad.addEventListener('click', onPad);
-  ui.newPuzzle.addEventListener('click', startOver);
-  ui.notesToggle.addEventListener('click', toggleNotesMode);
-  ui.undo.addEventListener('click', takeBack);
-  ui.hint.addEventListener('click', showHint);
-  window.addEventListener('keydown', onUndoKey);
-  ui.nextGroups.forEach((group) => {
-    group.addEventListener('click', onNext);
+  statsDialog.update(stats);
+  const on = { signal };
+  ui.levels.addEventListener('click', onLevel, on);
+  ui.pad.addEventListener('click', onPad, on);
+  ui.newPuzzle.addEventListener('click', startOver, on);
+  ui.notesToggle.addEventListener('click', toggleNotesMode, on);
+  ui.undo.addEventListener('click', takeBack, on);
+  ui.hint.addEventListener('click', showHint, on);
+  window.addEventListener('keydown', onUndoKey, on);
+  ui.root.querySelectorAll('.sudoku-next').forEach((group) => {
+    group.addEventListener('click', onNext, on);
   });
-  ui.celebration.addEventListener('keydown', onCelebrationKey);
-  ui.statsOpen.addEventListener('click', openStats);
-  ui.statsClose.addEventListener('click', closeStats);
-  ui.statsReset.addEventListener('click', askReset);
-  ui.confirmNo.addEventListener('click', cancelReset);
-  ui.confirmYes.addEventListener('click', resetStats);
-  ui.stats.addEventListener('keydown', onStatsKey);
 
   render();
   if (resumed) save();
@@ -765,23 +622,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   return {
     unmount() {
       puzzles.dispose();
-      ui.levels.removeEventListener('click', onLevel);
-      ui.pad.removeEventListener('click', onPad);
-      ui.newPuzzle.removeEventListener('click', startOver);
-      ui.notesToggle.removeEventListener('click', toggleNotesMode);
-      ui.undo.removeEventListener('click', takeBack);
-      ui.hint.removeEventListener('click', showHint);
-      window.removeEventListener('keydown', onUndoKey);
-      ui.nextGroups.forEach((group) => {
-        group.removeEventListener('click', onNext);
-      });
-      ui.celebration.removeEventListener('keydown', onCelebrationKey);
-      ui.statsOpen.removeEventListener('click', openStats);
-      ui.statsClose.removeEventListener('click', closeStats);
-      ui.statsReset.removeEventListener('click', askReset);
-      ui.confirmNo.removeEventListener('click', cancelReset);
-      ui.confirmYes.removeEventListener('click', resetStats);
-      ui.stats.removeEventListener('keydown', onStatsKey);
+      listeners.abort();
       save();
       ui.root.remove();
     },
