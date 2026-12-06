@@ -6,6 +6,7 @@ import type {
 } from '../../platform';
 import {
   erase,
+  hint,
   isGiven,
   place,
   readDifficulty,
@@ -47,7 +48,14 @@ const difficultyNames: Record<Difficulty, string> = {
 };
 
 type Action =
-  'up' | 'down' | 'left' | 'right' | 'erase' | 'confirm' | `digit-${number}`;
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'erase'
+  | 'confirm'
+  | 'hint'
+  | `digit-${number}`;
 
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -65,6 +73,7 @@ const keyMap: Readonly<Record<string, Action>> = {
   Delete: 'erase',
   Enter: 'confirm',
   ' ': 'confirm',
+  h: 'hint',
   ...Object.fromEntries(
     digits.map((digit) => [String(digit), `digit-${String(digit)}`]),
   ),
@@ -102,6 +111,7 @@ function build(container: HTMLElement) {
       </div>
       <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
     </div>
+    <p class="sudoku-hint-text"></p>
     <div class="sudoku-main">
       <div class="sudoku-area">
         <div class="sudoku-board" role="grid" aria-label="Sudoku grid">
@@ -125,6 +135,7 @@ function build(container: HTMLElement) {
           )
           .join('')}
         <button type="button" class="sudoku-button sudoku-key sudoku-erase" data-erase title="Erase (0, Backspace or Delete)">Erase</button>
+        <button type="button" class="sudoku-button sudoku-key sudoku-hint" data-hint title="Hint (H)">Hint</button>
       </div>
     </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
@@ -145,6 +156,7 @@ function build(container: HTMLElement) {
     message: find('.sudoku-message'),
     again: find('.sudoku-again'),
     pad: find('.sudoku-pad'),
+    hintText: find('.sudoku-hint-text'),
     announcer: find('[aria-live]'),
   };
 }
@@ -159,6 +171,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   let selected = firstEmpty(state);
   /** True while a new puzzle is being made; the board takes no input. */
   let generating = false;
+  /** The cell the last hint pointed at, highlighted until the next action. */
+  let hinted: number | undefined;
 
   const save = () => {
     if (generating) return;
@@ -177,6 +191,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
           ? 'empty'
           : 'entry';
       cell.classList.toggle('sudoku-selected', index === selected);
+      cell.classList.toggle('sudoku-hinted', index === hinted);
 
       cell.setAttribute('aria-selected', String(index === selected));
       cell.setAttribute('aria-label', describeCell(state, index));
@@ -194,8 +209,14 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.message.hidden = generating || !solved();
   };
 
+  const clearHint = () => {
+    hinted = undefined;
+    ui.hintText.textContent = '';
+  };
+
   const apply = (next: GameState, digit?: number) => {
     if (generating || next === state || solved()) return;
+    clearHint();
     state = next;
     if (solved()) {
       ctx.sound.play(winSound);
@@ -214,8 +235,26 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     apply(erase(state, selected));
   };
 
+  const showHint = () => {
+    if (generating || solved()) return;
+    const result = hint(state);
+    if (!result.hint) return;
+    const { index, message } = result.hint;
+    selected = index;
+    if (result.hint.kind === 'fill') apply(result.state, result.hint.digit);
+    if (solved()) return;
+    hinted = index;
+    ui.hintText.textContent = message;
+    ui.announcer.textContent =
+      result.hint.kind === 'fill'
+        ? `Hint for ${describeCell(state, index)}. ${message}`
+        : message;
+    render();
+  };
+
   /** Makes a new puzzle off the main thread, showing "Generating…" meanwhile. */
   const generate = (level: Difficulty) => {
+    clearHint();
     generating = true;
     ui.announcer.textContent = `Generating a ${difficultyNames[level]} puzzle…`;
     render();
@@ -245,6 +284,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       return;
     }
     puzzles.cancel();
+    clearHint();
     generating = false;
     state = saved;
     selected = firstEmpty(state);
@@ -254,6 +294,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   const select = (index: number) => {
     if (generating) return;
+    clearHint();
     selected = index;
     render();
     ui.announcer.textContent = describeCell(state, index);
@@ -295,15 +336,17 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'left') move(0, -1);
     else if (action === 'right') move(0, 1);
     else if (action === 'erase') clear();
+    else if (action === 'hint') showHint();
     else if (action.startsWith('digit-')) enter(Number(action.slice(6)));
   });
 
   const onPad = (event: Event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-digit], [data-erase]',
+      '[data-digit], [data-erase], [data-hint]',
     );
     if (!button) return;
     if (button.dataset.digit !== undefined) enter(Number(button.dataset.digit));
+    else if (button.dataset.hint !== undefined) showHint();
     else clear();
   };
   const onLevel = (event: Event) => {

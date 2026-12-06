@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grade } from './grader.ts';
+import { grade, nextStep } from './grader.ts';
 import { parseGrid } from './solver.ts';
 
 function grid(text: string) {
@@ -57,5 +57,64 @@ describe('grade', () => {
 
   it('reports a grid with many solutions as ungradable', () => {
     expect(grade(grid('.'.repeat(81)))).toBe('ungradable');
+  });
+});
+
+describe('nextStep', () => {
+  it('finds the only place for a digit in a box', () => {
+    // 7s in row 2, row 3 and column 1 leave r1c2 as the top-left box's only
+    // place for 7 (r1c3 holds a 3).
+    expect(
+      nextStep(
+        grid(
+          '003000000000007000000000070000000000700000000000000000000000000000000000000000000',
+        ),
+      ),
+    ).toEqual({
+      index: 1,
+      digit: 7,
+      technique: 'hidden single',
+      unit: 'box',
+      uses: [],
+    });
+  });
+
+  it('finds a cell where only one digit fits', () => {
+    // r5c5 sees 1–4 in its row and 5, 6, 8, 9 in its column: only 7 fits,
+    // and no digit is down to one place in any row, column or box.
+    expect(
+      nextStep(
+        grid(
+          '000050000000060000000080000000000000123400000000000000000000000000000000000090000',
+        ),
+      ),
+    ).toEqual({ index: 40, digit: 7, technique: 'naked single', uses: [] });
+  });
+
+  it('names the techniques needed before a single appears', () => {
+    // SudokuWiki's "X-Wing" example 1: singles and pairs stall until an
+    // X-Wing clears the way, so following the steps meets one.
+    let cells = grid(
+      '100000569492056108056109240009640801064010000218035604040500016905061402621000005',
+    );
+    const used = new Set<string>();
+    for (let step = nextStep(cells); step; step = nextStep(cells)) {
+      step.uses.forEach((name) => used.add(name));
+      const next = [...cells];
+      next[step.index] = step.digit;
+      cells = next;
+    }
+    expect(cells).not.toContain(0);
+    expect(used).toContain('X-Wing');
+  });
+
+  it('returns nothing for a full grid', () => {
+    expect(
+      nextStep(
+        grid(
+          '483921657967345821251876493548132976729564138136798245372689514814253769695417382',
+        ),
+      ),
+    ).toBeUndefined();
   });
 });
