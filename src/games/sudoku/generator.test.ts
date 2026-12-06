@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generate } from './generator.ts';
+import { generate, seededRandom } from './generator.ts';
 import { grade } from './grader.ts';
 import { countSolutions } from './solver.ts';
 
@@ -39,6 +39,26 @@ describe('generate easy', () => {
   it('gives different puzzles for different seeds', () => {
     expect(generate('easy', seeded(7)).givens).not.toEqual(
       generate('easy', seeded(8)).givens,
+    );
+  });
+});
+
+describe('seededRandom', () => {
+  it('repeats its numbers for the same seed, all in [0, 1)', () => {
+    const a = seededRandom(123);
+    const b = seededRandom(123);
+    const first = Array.from({ length: 100 }, () => a());
+    expect(Array.from({ length: 100 }, () => b())).toEqual(first);
+    expect(first.every((n) => n >= 0 && n < 1)).toBe(true);
+  });
+
+  it('gives different numbers for different seeds', () => {
+    expect(seededRandom(1)()).not.toBe(seededRandom(2)());
+  });
+
+  it('makes generate repeatable', () => {
+    expect(generate('hard', seededRandom(5))).toEqual(
+      generate('hard', seededRandom(5)),
     );
   });
 });
