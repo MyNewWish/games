@@ -42,3 +42,30 @@ describe('generate easy', () => {
     );
   });
 });
+
+describe('generate medium and hard', () => {
+  const cases = [
+    { difficulty: 'medium', min: 28, max: 35 },
+    { difficulty: 'hard', min: 22, max: 30 },
+  ] as const;
+  for (const { difficulty, min, max } of cases) {
+    for (const seed of [1, 2, 3, 42, 2024]) {
+      it(`gives a unique ${difficulty} puzzle with ${String(min)}–${String(max)} clues (seed ${String(seed)})`, () => {
+        const { givens, solution } = generate(difficulty, seeded(seed));
+        expect(countSolutions(givens)).toBe(1);
+        expect(grade(givens)).toBe(difficulty);
+        expect(clues(givens)).toBeGreaterThanOrEqual(min);
+        expect(clues(givens)).toBeLessThanOrEqual(max);
+        givens.forEach((digit, index) => {
+          if (digit !== 0) expect(digit).toBe(solution[index]);
+        });
+      });
+    }
+
+    it(`gives the same ${difficulty} puzzle for the same seed`, () => {
+      expect(generate(difficulty, seeded(9))).toEqual(
+        generate(difficulty, seeded(9)),
+      );
+    });
+  }
+});
