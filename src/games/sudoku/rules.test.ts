@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseGrid } from './solver.ts';
+import { parseGrid, solve } from './solver.ts';
 import {
   erase,
+  hint,
+  isGiven,
   newGame,
   place,
   restore,
@@ -137,6 +139,86 @@ describe('save and restore', () => {
     expect(restore(saved)).toBeUndefined();
   });
 });
+
+describe('hint', () => {
+  it('points out a wrong player digit before filling anything', () => {
+    // r1c2 should be 8; r1c1's 4 is right.
+    const game = place(place(fresh(), at(1, 1), 4), at(1, 2), 5);
+    const result = hint(game);
+    expect(result.hint).toEqual({
+      kind: 'mistake',
+      index: at(1, 2),
+      message: 'The 5 in row 1, column 2 is wrong.',
+    });
+    expect(result.state).toBe(game);
+  });
+
+  it('fills the only place for a digit in a box', () => {
+    // Euler 01's top-left box: 6 is in rows 1 and 3 and in column 3, so r2c2
+    // is its only place.
+    const result = hint(fresh());
+    expect(result.hint).toEqual({
+      kind: 'fill',
+      index: at(2, 2),
+      digit: 6,
+      technique: 'hidden single',
+      message: 'Only place for 6 in this box.',
+    });
+    expect(valueAt(result.state, at(2, 2))).toBe(6);
+  });
+
+  it('is a player move like any other, so the cell can be erased', () => {
+    const { state } = hint(fresh());
+    expect(isGiven(state, at(2, 2))).toBe(false);
+    expect(valueAt(erase(state, at(2, 2)), at(2, 2))).toBe(0);
+  });
+
+  it.each(['easy', 'medium', 'hard'] as const)(
+    'always fills the right digit, all the way through a %s puzzle',
+    (difficulty) => {
+      let game = newGame(difficulty, seeded(7));
+      for (let i = 0; i < 81 && !status(game).solved; i++) {
+        const { state, hint: given } = hint(game);
+        if (given?.kind !== 'fill') throw new Error('expected a fill');
+        expect(given.digit).toBe(game.solution[given.index]);
+        game = state;
+      }
+      expect(status(game).solved).toBe(true);
+    },
+  );
+
+  it('names the techniques a harder step needs', () => {
+    // SudokuWiki's "Naked Pairs" example: singles stall, so some step must
+    // mention a pair.
+    const givens = grid(
+      '400000938032094100095300240370609004529001673604703090957008300003900400240030709',
+    );
+    const solution = solve(givens);
+    if (!solution) throw new Error('expected a solution');
+    let game = startGame({ givens, solution }, 'medium');
+    const messages: string[] = [];
+    while (!status(game).solved) {
+      const result = hint(game);
+      if (result.hint) messages.push(result.hint.message);
+      game = result.state;
+    }
+    expect(messages.some((message) => / pair/.test(message))).toBe(true);
+  });
+
+  it('gives nothing once the puzzle is solved', () => {
+    expect(hint(solved()).hint).toBeUndefined();
+  });
+});
+
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('newGame', () => {
   it('starts an unsolved Easy game from a seed, the same every time', () => {
