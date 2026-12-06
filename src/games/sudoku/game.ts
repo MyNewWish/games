@@ -7,22 +7,38 @@ import type {
 import {
   erase,
   isGiven,
-  newGame,
   place,
-  restore,
+  readDifficulty,
+  resume,
   serialize,
+  startGame,
   status,
   valueAt,
   type Difficulty,
   type GameState,
 } from './rules';
 import { placeSound, winSound } from './sounds';
+import { createPuzzleSource } from './puzzle-source';
 import './sudoku.css';
 
 /** Version 1: one saved game per difficulty under `game:<difficulty>`. */
 export const storage: StorageSchema = { version: 1 };
 
 const gameKey = (difficulty: Difficulty) => `game:${difficulty}`;
+/** The difficulty last picked. */
+const levelKey = 'level';
+
+const difficultyList: readonly Difficulty[] = ['easy', 'medium', 'hard'];
+
+/** An empty board, shown while the first puzzle is being generated. */
+const blankGame = (difficulty: Difficulty): GameState =>
+  startGame(
+    {
+      givens: Array.from({ length: 81 }, () => 0),
+      solution: Array.from({ length: 81 }, () => 0),
+    },
+    difficulty,
+  );
 
 const difficultyNames: Record<Difficulty, string> = {
   easy: 'Easy',
@@ -76,7 +92,14 @@ function build(container: HTMLElement) {
   root.className = 'sudoku';
   root.innerHTML = `
     <div class="sudoku-bar">
-      <span class="sudoku-difficulty"></span>
+      <div class="sudoku-levels" role="group" aria-label="Difficulty">
+        ${difficultyList
+          .map(
+            (level) =>
+              `<button type="button" class="sudoku-button sudoku-level" data-level="${level}" aria-pressed="false">${difficultyNames[level]}</button>`,
+          )
+          .join('')}
+      </div>
       <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
     </div>
     <div class="sudoku-main">
@@ -88,6 +111,7 @@ function build(container: HTMLElement) {
               `<div class="sudoku-row" role="row">${'<div class="sudoku-cell" role="gridcell"></div>'.repeat(9)}</div>`,
           ).join('')}
         </div>
+        <div class="sudoku-generating" hidden>Generating…</div>
         <div class="sudoku-message" hidden>
           <p class="sudoku-message-text">Solved!</p>
           <button type="button" class="sudoku-button sudoku-again">New puzzle</button>
@@ -112,7 +136,9 @@ function build(container: HTMLElement) {
   };
   return {
     root,
-    difficulty: find('.sudoku-difficulty'),
+    levels: find('.sudoku-levels'),
+    levelButtons: [...root.querySelectorAll<HTMLElement>('[data-level]')],
+    generating: find('.sudoku-generating'),
     newPuzzle: find('.sudoku-new'),
     board: find('.sudoku-board'),
     cells: [...root.querySelectorAll<HTMLElement>('.sudoku-cell')],
@@ -125,21 +151,18 @@ function build(container: HTMLElement) {
 
 export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   const ui = build(container);
-  // Medium and Hard arrive with the difficulty picker.
-  const difficulty: Difficulty = 'easy';
-
-  const load = (): GameState => {
-    const saved = restore(ctx.storage.get(gameKey(difficulty)));
-    return saved && saved.difficulty === difficulty && !status(saved).solved
-      ? saved
-      : newGame(difficulty);
-  };
-
-  let state = load();
+  const puzzles = createPuzzleSource();
+  let difficulty: Difficulty =
+    readDifficulty(ctx.storage.get(levelKey)) ?? 'easy';
+  const resumed = resume(ctx.storage.get(gameKey(difficulty)), difficulty);
+  let state = resumed ?? blankGame(difficulty);
   let selected = firstEmpty(state);
+  /** True while a new puzzle is being made; the board takes no input. */
+  let generating = false;
 
   const save = () => {
-    ctx.storage.set(gameKey(difficulty), { ...serialize(state) });
+    if (generating) return;
+    ctx.storage.set(gameKey(state.difficulty), { ...serialize(state) });
   };
 
   const solved = () => status(state).solved;
@@ -158,13 +181,21 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       cell.setAttribute('aria-selected', String(index === selected));
       cell.setAttribute('aria-label', describeCell(state, index));
     });
-    ui.difficulty.textContent = difficultyNames[difficulty];
+    ui.levelButtons.forEach((button) => {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.level === difficulty),
+      );
+    });
     ui.root.dataset.solved = String(solved());
-    ui.message.hidden = !solved();
+    ui.root.dataset.generating = String(generating);
+    ui.board.setAttribute('aria-busy', String(generating));
+    ui.generating.hidden = !generating;
+    ui.message.hidden = generating || !solved();
   };
 
   const apply = (next: GameState, digit?: number) => {
-    if (next === state || solved()) return;
+    if (generating || next === state || solved()) return;
     state = next;
     if (solved()) {
       ctx.sound.play(winSound);
@@ -183,15 +214,46 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     apply(erase(state, selected));
   };
 
-  const startOver = () => {
-    state = newGame(difficulty);
-    selected = firstEmpty(state);
-    ui.announcer.textContent = `New ${difficultyNames[difficulty]} puzzle.`;
+  /** Makes a new puzzle off the main thread, showing "Generating…" meanwhile. */
+  const generate = (level: Difficulty) => {
+    generating = true;
+    ui.announcer.textContent = `Generating a ${difficultyNames[level]} puzzle…`;
     render();
+    puzzles.request(level, (puzzle) => {
+      generating = false;
+      state = startGame(puzzle, level);
+      selected = firstEmpty(state);
+      ui.announcer.textContent = `New ${difficultyNames[level]} puzzle.`;
+      render();
+      save();
+    });
+  };
+
+  const startOver = () => {
+    generate(difficulty);
+  };
+
+  /** Switches difficulty: resumes its saved game, or starts one. */
+  const switchTo = (level: Difficulty) => {
+    if (level === difficulty) return;
     save();
+    difficulty = level;
+    ctx.storage.set(levelKey, level);
+    const saved = resume(ctx.storage.get(gameKey(level)), level);
+    if (!saved) {
+      generate(level);
+      return;
+    }
+    puzzles.cancel();
+    generating = false;
+    state = saved;
+    selected = firstEmpty(state);
+    ui.announcer.textContent = `${difficultyNames[level]} puzzle resumed.`;
+    render();
   };
 
   const select = (index: number) => {
+    if (generating) return;
     selected = index;
     render();
     ui.announcer.textContent = describeCell(state, index);
@@ -223,6 +285,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   ctx.input.onKeys(keyMap, (action) => {
     ui.root.classList.add('sudoku-keyboard');
+    if (generating) return;
     if (solved()) {
       if (action === 'confirm') startOver();
       return;
@@ -243,15 +306,26 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     if (button.dataset.digit !== undefined) enter(Number(button.dataset.digit));
     else clear();
   };
+  const onLevel = (event: Event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-level]',
+    );
+    const level = readDifficulty(button?.dataset.level);
+    if (level) switchTo(level);
+  };
+  ui.levels.addEventListener('click', onLevel);
   ui.pad.addEventListener('click', onPad);
   ui.newPuzzle.addEventListener('click', startOver);
   ui.again.addEventListener('click', startOver);
 
   render();
-  save();
+  if (resumed) save();
+  else generate(difficulty);
 
   return {
     unmount() {
+      puzzles.dispose();
+      ui.levels.removeEventListener('click', onLevel);
       ui.pad.removeEventListener('click', onPad);
       ui.newPuzzle.removeEventListener('click', startOver);
       ui.again.removeEventListener('click', startOver);

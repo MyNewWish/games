@@ -164,8 +164,8 @@ describe('resume', () => {
 
   it('ignores a solved game', () => {
     let game = fresh();
-    [...euler01Solution].forEach((digit, index) => {
-      game = place(game, index, Number(digit));
+    grid(euler01Solution).forEach((digit, index) => {
+      game = place(game, index, digit);
     });
     expect(status(game).solved).toBe(true);
     expect(resume(serialize(game), 'easy')).toBeUndefined();
