@@ -7,6 +7,7 @@ const game2048 = {
   id: '2048',
   title: '2048',
   description: 'Slide the tiles and join equal numbers to reach the 2048 tile.',
+  posterPath: 'assets/poster-Ab12.webp',
 };
 
 /** Parses a page's head HTML the way a browser (or a crawler) would. */
@@ -32,13 +33,23 @@ function headOf(file: string, games = [game2048], siteOrigin = origin) {
     ogType: meta('property', 'og:type'),
     ogSiteName: meta('property', 'og:site_name'),
     twitterCard: meta('name', 'twitter:card'),
+    ogImage: meta('property', 'og:image'),
+    twitterImage: meta('name', 'twitter:image'),
   };
 }
 
 describe('sitePages', () => {
   it('builds one page for the store, one per game and the 404 page', () => {
     const files = sitePages(
-      [game2048, { id: 'sit-cat', title: 'Sit Cat', description: 'Pet.' }],
+      [
+        game2048,
+        {
+          id: 'sit-cat',
+          title: 'Sit Cat',
+          description: 'Pet.',
+          posterPath: 'p.webp',
+        },
+      ],
       origin,
     ).map((p) => p.file);
 
@@ -63,7 +74,9 @@ describe('sitePages', () => {
       ogUrl: 'https://games.mynewwish.com/',
       ogType: 'website',
       ogSiteName: 'mynewwish games',
-      twitterCard: 'summary',
+      twitterCard: 'summary_large_image',
+      ogImage: 'https://games.mynewwish.com/share.png',
+      twitterImage: 'https://games.mynewwish.com/share.png',
     });
   });
 
@@ -80,7 +93,9 @@ describe('sitePages', () => {
       ogUrl: 'https://games.mynewwish.com/2048/',
       ogType: 'website',
       ogSiteName: 'mynewwish games',
-      twitterCard: 'summary',
+      twitterCard: 'summary_large_image',
+      ogImage: 'https://games.mynewwish.com/assets/poster-Ab12.webp',
+      twitterImage: 'https://games.mynewwish.com/assets/poster-Ab12.webp',
     });
   });
 
@@ -104,6 +119,7 @@ describe('sitePages', () => {
       id: 'a&b',
       title: 'Tom & "Jerry" <3',
       description: 'Cats > mice & "dogs"',
+      posterPath: 'assets/a&b.webp',
     };
 
     const head = headOf('a&b/index.html', [tricky]);
@@ -111,5 +127,6 @@ describe('sitePages', () => {
     expect(head.title).toBe('Tom & "Jerry" <3 · mynewwish games');
     expect(head.description).toBe('Cats > mice & "dogs"');
     expect(head.canonical).toBe('https://games.mynewwish.com/a%26b/');
+    expect(head.ogImage).toBe('https://games.mynewwish.com/assets/a&b.webp');
   });
 });

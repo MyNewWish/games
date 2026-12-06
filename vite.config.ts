@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
+import type { Plugin, Rollup } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { loadGames } from './scripts/load-games.ts';
 import { crawlerFiles } from './src/tools/crawler-files.ts';
@@ -17,7 +17,8 @@ const PAGE_HEAD = '<!--page-head-->';
  * page: the store, `<id>/index.html` per game (deep links like `/2048/` load
  * directly) and `404.html` (unknown URLs show the in-app not-found page).
  * Each gets its own head, so search engines and link previews see the right
- * title and description without running the app. It also writes
+ * title, description and image without running the app (a game's image is
+ * its preview poster, at the path the bundle gave it). It also writes
  * `sitemap.xml` and `robots.txt` from the same game list.
  */
 function sitePagesPlugin(): Plugin {
@@ -40,13 +41,26 @@ function sitePagesPlugin(): Plugin {
         return html.replace(PAGE_HEAD, store?.head ?? '');
       },
     },
-    async writeBundle() {
+    async writeBundle(_options, bundle) {
       const template = readFileSync(join(outDir, 'index.html'), 'utf8');
       if (!template.includes(PAGE_HEAD)) {
         throw new Error(`index.html is missing the ${PAGE_HEAD} marker`);
       }
       const games = await loadGames(root);
-      for (const page of sitePages(games, siteOrigin)) {
+      const builtPath = builtAssetPaths(root, bundle);
+      const pageGames = games.map((game) => {
+        // In Node the registry sees source URLs, e.g. `/src/games/<id>/preview/poster.webp`.
+        const posterPath = builtPath.get(
+          game.preview.poster.replace(/^\/+/, ''),
+        );
+        if (posterPath === undefined) {
+          throw new Error(
+            `${game.id}: poster ${game.preview.poster} is not a file in the bundle`,
+          );
+        }
+        return { ...game, posterPath };
+      });
+      for (const page of sitePages(pageGames, siteOrigin)) {
         const file = join(outDir, page.file);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, template.replace(PAGE_HEAD, page.head));
@@ -56,6 +70,19 @@ function sitePagesPlugin(): Plugin {
       }
     },
   };
+}
+
+/** Maps each bundled asset's source path (from the repo root, `/`-separated) to its built path. */
+function builtAssetPaths(root: string, bundle: Rollup.OutputBundle) {
+  const paths = new Map<string, string>();
+  for (const output of Object.values(bundle)) {
+    if (output.type !== 'asset') continue;
+    for (const original of output.originalFileNames) {
+      const source = isAbsolute(original) ? relative(root, original) : original;
+      paths.set(source.replaceAll('\\', '/'), output.fileName);
+    }
+  }
+  return paths;
 }
 
 /**

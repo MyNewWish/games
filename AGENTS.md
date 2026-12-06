@@ -13,8 +13,8 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 - `eslint/rules/` — local lint rules (game boundaries, no direct audio in games, kebab-case file names).
 - `.claude/skills/` — project skills: `port-game` ports a game from a GitHub repo.
 - `public/staticwebapp.config.json` — Azure Static Web Apps config (serves `404.html` for unknown URLs).
-- `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`), `readme.ts` (regenerates the README's games table), `load-games.ts` (loads the game registry in Node).
-- `src/tools/` — build and tooling logic shared with `vite.config.ts` and `scripts/`: `site-pages.ts` (each built page's title, description, canonical and share tags), `crawler-files.ts` (`sitemap.xml` and `robots.txt`), `readme-games.ts`, `site.ts` (main domain `games.mynewwish.com`).
+- `scripts/` — dev tools run with Node: `license-gate.ts`, `record-preview.ts` (records a game's store preview via `scripts/preview-harness.html` and `src/tools/preview-harness.ts`), `readme.ts` (regenerates the README's games table), `site-images.ts` (draws the favicons and store share image into `public/`), `load-games.ts` (loads the game registry in Node).
+- `src/tools/` — build and tooling logic shared with `vite.config.ts` and `scripts/`: `site-pages.ts` (each built page's title, description, canonical and share tags; a game's share image is its preview poster), `crawler-files.ts` (`sitemap.xml` and `robots.txt`), `readme-games.ts`, `site.ts` (main domain `games.mynewwish.com`).
 - `docs/design/store-ux/` — approved store/play-page UX: screenshots, standalone `preview.html`, `tokens.json` (Tailwind theme source). Build UI to match it.
 - Product spec: GitHub issue #1; work is tracked as its sub-issues.
 
@@ -30,6 +30,7 @@ Single-player only. No ads, no trackers, no accounts, no third-party requests.
 | Typecheck         | `pnpm typecheck`         |
 | Production build  | `pnpm build`             |
 | README games list | `pnpm readme`            |
+| Icons + share img | `pnpm site-images`       |
 
 Node 22 (`.nvmrc`), pnpm (version pinned in `package.json`).
 
