@@ -7,6 +7,7 @@ import type {
 } from '../../platform';
 import {
   erase,
+  hint,
   isGiven,
   newGame,
   notesAt,
@@ -50,6 +51,7 @@ type Action =
   | 'erase'
   | 'confirm'
   | 'notes'
+  | 'hint'
   | `digit-${number}`;
 
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -69,6 +71,7 @@ const keyMap: Readonly<Record<string, Action>> = {
   n: 'notes',
   Enter: 'confirm',
   ' ': 'confirm',
+  h: 'hint',
   ...Object.fromEntries(
     digits.map((digit) => [String(digit), `digit-${String(digit)}`]),
   ),
@@ -134,6 +137,7 @@ function build(container: HTMLElement) {
       <span class="sudoku-difficulty"></span>
       <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
     </div>
+    <p class="sudoku-hint-text"></p>
     <div class="sudoku-main">
       <div class="sudoku-area">
         <div class="sudoku-board" role="grid" aria-label="Sudoku grid">
@@ -161,6 +165,7 @@ function build(container: HTMLElement) {
       <div class="sudoku-tools" role="group" aria-label="Tools">
         <button type="button" class="sudoku-button sudoku-tool sudoku-notes-toggle" aria-pressed="false" title="Notes (N)">Notes</button>
         <button type="button" class="sudoku-button sudoku-tool sudoku-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" class="sudoku-button sudoku-tool sudoku-hint" title="Hint (H)">Hint</button>
       </div>
       </div>
     </div>
@@ -182,6 +187,8 @@ function build(container: HTMLElement) {
     pad: find('.sudoku-pad'),
     notesToggle: find('.sudoku-notes-toggle'),
     undo: find('.sudoku-undo'),
+    hint: find('.sudoku-hint'),
+    hintText: find('.sudoku-hint-text'),
     announcer: find('[aria-live]'),
   };
 }
@@ -202,6 +209,8 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   let selected = firstEmpty(state);
   /** Digits from the pad or keys toggle notes instead of filling the cell. */
   let notesMode = false;
+  /** The cell the last hint pointed at, highlighted until the next action. */
+  let hinted: number | undefined;
 
   const save = () => {
     ctx.storage.set(gameKey(difficulty), { ...serialize(state) });
@@ -233,6 +242,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
         value !== 0 && value === selectedValue,
       );
       cell.classList.toggle('sudoku-clash', clashes.includes(index));
+      cell.classList.toggle('sudoku-hinted', index === hinted);
 
       cell.setAttribute('aria-selected', String(index === selected));
       cell.setAttribute('aria-label', describeCell(state, index, clashes));
@@ -245,6 +255,11 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.message.hidden = !solved();
   };
 
+  const clearHint = () => {
+    hinted = undefined;
+    ui.hintText.textContent = '';
+  };
+
   /**
    * Makes a move. Its own sound plays unless something bigger happened: a
    * solve, a new clash or a completed row, column or box. A move without a
@@ -252,6 +267,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
    */
   const apply = (next: GameState, sound?: SoundEffect) => {
     if (next === state || solved()) return;
+    clearHint();
     const before = status(state);
     state = next;
     const after = status(state);
@@ -315,7 +331,26 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     apply(erase(state, selected), noteSound);
   };
 
+  const showHint = () => {
+    if (solved()) return;
+    const result = hint(state);
+    if (!result.hint) return;
+    const { index, message } = result.hint;
+    selected = index;
+    if (result.hint.kind === 'fill')
+      apply(result.state, placeSound(result.hint.digit));
+    if (solved()) return;
+    hinted = index;
+    ui.hintText.textContent = message;
+    ui.announcer.textContent =
+      result.hint.kind === 'fill'
+        ? `Hint for ${describeCell(state, index)}. ${message}`
+        : message;
+    render();
+  };
+
   const startOver = () => {
+    clearHint();
     state = newGame(difficulty);
     selected = firstEmpty(state);
     notesMode = false;
@@ -325,6 +360,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   };
 
   const select = (index: number) => {
+    clearHint();
     selected = index;
     render();
     ui.announcer.textContent = describeCell(state, index);
@@ -366,6 +402,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     else if (action === 'right') move(0, 1);
     else if (action === 'erase') clear();
     else if (action === 'notes') toggleNotesMode();
+    else if (action === 'hint') showHint();
     else if (action.startsWith('digit-')) enter(Number(action.slice(6)));
   });
 
@@ -382,6 +419,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   ui.again.addEventListener('click', startOver);
   ui.notesToggle.addEventListener('click', toggleNotesMode);
   ui.undo.addEventListener('click', takeBack);
+  ui.hint.addEventListener('click', showHint);
   window.addEventListener('keydown', onUndoKey);
 
   render();
@@ -394,6 +432,7 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       ui.again.removeEventListener('click', startOver);
       ui.notesToggle.removeEventListener('click', toggleNotesMode);
       ui.undo.removeEventListener('click', takeBack);
+      ui.hint.removeEventListener('click', showHint);
       window.removeEventListener('keydown', onUndoKey);
       save();
       ui.root.remove();

@@ -1,5 +1,10 @@
 import { generate, type Puzzle, type Random } from './generator.ts';
-import type { Tier } from './grader.ts';
+import {
+  nextStep,
+  type Step,
+  type TechniqueName,
+  type Tier,
+} from './grader.ts';
 import {
   boxes,
   cols,
@@ -138,6 +143,93 @@ export function undo(state: GameState): GameState {
     notes[cell.index] = cell.notes;
   }
   return { ...state, entries, notes, history: state.history.slice(0, -1) };
+}
+
+/** Help for a stuck player: a wrong digit to fix, or a cell filled in. */
+export type Hint =
+  | {
+      readonly kind: 'mistake';
+      /** A player digit that differs from the solution. */
+      readonly index: number;
+      readonly message: string;
+    }
+  | {
+      readonly kind: 'fill';
+      readonly index: number;
+      readonly digit: number;
+      /** The single that places it; missing if no technique could. */
+      readonly technique?: TechniqueName;
+      /** A short sentence naming the technique. */
+      readonly message: string;
+    };
+
+export interface HintResult {
+  /** The game after the hint: unchanged for a mistake, else one cell filled. */
+  readonly state: GameState;
+  /** Nothing once the puzzle is solved. */
+  readonly hint: Hint | undefined;
+}
+
+/**
+ * Helps the player. A wrong player digit is pointed out first (the state is
+ * unchanged). Otherwise the next cell found by the easiest technique is
+ * filled in as an ordinary player move.
+ */
+export function hint(state: GameState): HintResult {
+  const cells = state.givens.map((_, index) => valueAt(state, index));
+  const wrong = cells.findIndex(
+    (digit, index) => digit !== 0 && digit !== state.solution[index],
+  );
+  if (wrong !== -1) {
+    return {
+      state,
+      hint: {
+        kind: 'mistake',
+        index: wrong,
+        message: `The ${String(cells[wrong])} in ${where(wrong)} is wrong.`,
+      },
+    };
+  }
+  const step = nextStep(cells);
+  if (step) {
+    return {
+      state: place(state, step.index, step.digit),
+      hint: {
+        kind: 'fill',
+        index: step.index,
+        digit: step.digit,
+        technique: step.technique,
+        message: stepMessage(step),
+      },
+    };
+  }
+  // A graded puzzle never gets here, but a hint should still help.
+  const index = cells.indexOf(0);
+  const digit = state.solution[index];
+  if (index === -1 || digit === undefined) return { state, hint: undefined };
+  return {
+    state: place(state, index, digit),
+    hint: {
+      kind: 'fill',
+      index,
+      digit,
+      message: `This cell is ${String(digit)}.`,
+    },
+  };
+}
+
+function where(index: number): string {
+  return `row ${String(Math.floor(index / 9) + 1)}, column ${String((index % 9) + 1)}`;
+}
+
+function stepMessage(step: Step): string {
+  const single = step.unit
+    ? `Only place for ${String(step.digit)} in this ${step.unit}`
+    : `Only ${String(step.digit)} fits in this cell`;
+  if (step.uses.length === 0) return `${single}.`;
+  const first = step.uses[0] ?? '';
+  const article = first.startsWith('X') ? 'an' : 'a';
+  return `${single} (after ${article} ${step.uses.join(', then ')}).`;
 }
 
 /** What the view needs to know about a game beyond its cells. */

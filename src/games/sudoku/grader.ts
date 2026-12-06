@@ -44,6 +44,71 @@ export function grade(grid: Grid): Tier | 'ungradable' {
 
 const tiers: readonly Tier[] = ['easy', 'medium', 'hard'];
 
+/** The name of a solving technique, as a person would say it. */
+export type TechniqueName =
+  | 'hidden single'
+  | 'naked single'
+  | 'naked pair'
+  | 'hidden pair'
+  | 'pointing pair'
+  | 'pointing triple'
+  | 'box-line reduction'
+  | 'naked triple'
+  | 'hidden triple'
+  | 'naked quad'
+  | 'hidden quad'
+  | 'X-Wing'
+  | 'Swordfish'
+  | 'XY-Wing';
+
+/** The kind of unit a hidden single was found in. */
+export type UnitKind = 'row' | 'column' | 'box';
+
+/** The next cell a person can fill, and how they'd find it. */
+export interface Step {
+  readonly index: number;
+  readonly digit: number;
+  /** The single that places the digit. */
+  readonly technique: 'hidden single' | 'naked single';
+  /** Where a hidden single was found. */
+  readonly unit?: UnitKind;
+  /**
+   * Techniques that had to clear candidates first, easiest first and each
+   * named once; empty when the single was there from the start.
+   */
+  readonly uses: readonly TechniqueName[];
+}
+
+/**
+ * The next cell a person can fill from this grid, using the easiest
+ * technique that makes progress (the same techniques, in the same order, as
+ * `grade`). Returns `undefined` if the grid is full, breaks the rules, or
+ * these techniques can't place another digit.
+ */
+export function nextStep(grid: Grid): Step | undefined {
+  if (!isConsistent(grid)) return undefined;
+  const board = new Board(grid);
+  const uses: TechniqueName[] = [];
+  while (!board.solved() && !board.broken()) {
+    let move: Move | false = false;
+    for (const technique of techniques.flat()) {
+      move = technique(board);
+      if (move) break;
+    }
+    if (!move) return undefined;
+    if (move.placed) {
+      const { index, digit, unit } = move.placed;
+      const technique =
+        move.technique === 'naked single' ? 'naked single' : 'hidden single';
+      return unit
+        ? { index, digit, technique, unit, uses }
+        : { index, digit, technique, uses };
+    }
+    if (!uses.includes(move.technique)) uses.push(move.technique);
+  }
+  return undefined;
+}
+
 /** A grid being solved: placed digits plus each empty cell's candidates. */
 class Board {
   readonly cells: number[];
@@ -91,23 +156,47 @@ class Board {
   }
 }
 
-/** A technique makes one step of progress and returns true, or returns false. */
-type Technique = (board: Board) => boolean;
+/** One step of progress: a digit placed, or candidates cleared. */
+interface Move {
+  readonly technique: TechniqueName;
+  readonly placed?: {
+    readonly index: number;
+    readonly digit: number;
+    readonly unit?: UnitKind;
+  };
+}
+
+/**
+ * A technique makes one step of progress and says what it did, or returns
+ * false.
+ */
+type Technique = (board: Board) => Move | false;
 
 const nakedSingle: Technique = (board) => {
   const index = board.candidates.findIndex((mask) => bitCount(mask) === 1);
   if (index === -1) return false;
-  board.place(index, digitOf(board.candidates[index] ?? 0));
-  return true;
+  const digit = digitOf(board.candidates[index] ?? 0);
+  board.place(index, digit);
+  return { technique: 'naked single', placed: { index, digit } };
 };
 
+/** Boxes first: a person cross-hatching a box spots those most easily. */
+const unitsByKind: readonly (readonly [UnitKind, readonly number[]])[] = [
+  ...boxes.map((unit) => ['box', unit] as const),
+  ...rows.map((unit) => ['row', unit] as const),
+  ...cols.map((unit) => ['column', unit] as const),
+];
+
 const hiddenSingle: Technique = (board) => {
-  for (const unit of units) {
+  for (const [kind, unit] of unitsByKind) {
     for (let digit = 1; digit <= 9; digit++) {
       const places = board.placesFor(unit, digit);
       if (places.length === 1 && places[0] !== undefined) {
         board.place(places[0], digit);
-        return true;
+        return {
+          technique: 'hidden single',
+          placed: { index: places[0], digit, unit: kind },
+        };
       }
     }
   }
@@ -119,7 +208,7 @@ const hiddenSingle: Technique = (board) => {
  * digits; those digits leave the unit's other cells.
  */
 const nakedSubset =
-  (size: number): Technique =>
+  (size: 2 | 3 | 4): Technique =>
   (board) => {
     for (const unit of units) {
       const open = unit.filter((index) => {
@@ -138,7 +227,7 @@ const nakedSubset =
             progress = board.eliminate(index, digits) || progress;
           }
         }
-        if (progress) return true;
+        if (progress) return { technique: `naked ${subsetNames[size]}` };
       }
     }
     return false;
@@ -149,7 +238,7 @@ const nakedSubset =
  * cells lose every other candidate.
  */
 const hiddenSubset =
-  (size: number): Technique =>
+  (size: 2 | 3 | 4): Technique =>
   (board) => {
     for (const unit of units) {
       const digits = range1to9().filter((digit) => {
@@ -166,7 +255,7 @@ const hiddenSubset =
         for (const index of cells) {
           progress = board.eliminate(index, allDigits & ~keep) || progress;
         }
-        if (progress) return true;
+        if (progress) return { technique: `hidden ${subsetNames[size]}` };
       }
     }
     return false;
@@ -178,8 +267,12 @@ const hiddenSubset =
  * places in a row or column all share a box, so it leaves the rest of the box.
  */
 const lockedCandidates =
-  (from: readonly (readonly number[])[], to: readonly (readonly number[])[]) =>
-  (board: Board): boolean => {
+  (
+    from: readonly (readonly number[])[],
+    to: readonly (readonly number[])[],
+    name: (places: number) => TechniqueName,
+  ): Technique =>
+  (board) => {
     for (const unit of from) {
       for (let digit = 1; digit <= 9; digit++) {
         const places = board.placesFor(unit, digit);
@@ -194,14 +287,20 @@ const lockedCandidates =
             progress = board.eliminate(index, 1 << digit) || progress;
           }
         }
-        if (progress) return true;
+        if (progress) return { technique: name(places.length) };
       }
     }
     return false;
   };
 
-const pointing: Technique = lockedCandidates(boxes, [...rows, ...cols]);
-const boxLineReduction: Technique = lockedCandidates([...rows, ...cols], boxes);
+const pointing = lockedCandidates(boxes, [...rows, ...cols], (places) =>
+  places === 2 ? 'pointing pair' : 'pointing triple',
+);
+const boxLineReduction = lockedCandidates(
+  [...rows, ...cols],
+  boxes,
+  () => 'box-line reduction',
+);
 
 /**
  * Fish (X-Wing for 2, Swordfish for 3): in n rows a digit fits only within
@@ -209,7 +308,7 @@ const boxLineReduction: Technique = lockedCandidates([...rows, ...cols], boxes);
  * with rows and columns swapped).
  */
 const fish =
-  (size: number): Technique =>
+  (size: 2 | 3): Technique =>
   (board) => {
     for (const [lines, crossLines, lineOf, crossOf] of [
       [rows, cols, rowOf, colOf],
@@ -236,7 +335,9 @@ const fish =
               }
             }
           }
-          if (progress) return true;
+          if (progress) {
+            return { technique: size === 2 ? 'X-Wing' : 'Swordfish' };
+          }
         }
       }
     }
@@ -270,7 +371,7 @@ const xyWing: Technique = (board) => {
           progress = board.eliminate(index, z) || progress;
         }
       }
-      if (progress) return true;
+      if (progress) return { technique: 'XY-Wing' };
     }
   }
   return false;
@@ -278,7 +379,7 @@ const xyWing: Technique = (board) => {
 
 /** Techniques by tier, easiest first. */
 const techniques: readonly (readonly Technique[])[] = [
-  [nakedSingle, hiddenSingle],
+  [hiddenSingle, nakedSingle],
   [nakedSubset(2), hiddenSubset(2), pointing, boxLineReduction],
   [
     nakedSubset(3),
@@ -290,6 +391,8 @@ const techniques: readonly (readonly Technique[])[] = [
     xyWing,
   ],
 ];
+
+const subsetNames = { 2: 'pair', 3: 'triple', 4: 'quad' } as const;
 
 function range(n: number): number[] {
   return Array.from({ length: n }, (_, i) => i);
