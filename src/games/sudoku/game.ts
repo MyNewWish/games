@@ -32,14 +32,27 @@ import {
   unitSound,
   winSound,
 } from './sounds';
+import {
+  emptyStats,
+  readStats,
+  recordDrop,
+  recordSolve,
+  type Milestone,
+  type Stats,
+} from './stats';
 import './sudoku.css';
 
-/** Version 1: one saved game per difficulty under `game:<difficulty>`. */
+/**
+ * Version 1: one saved game per difficulty under `game:<difficulty>`, the
+ * difficulty last picked under `level` and solved/dropped counts under `stats`.
+ */
 export const storage: StorageSchema = { version: 1 };
 
 const gameKey = (difficulty: Difficulty) => `game:${difficulty}`;
 /** The difficulty last picked. */
 const levelKey = 'level';
+/** Solved and dropped counts per difficulty. */
+const statsKey = 'stats';
 
 const difficultyList: readonly Difficulty[] = ['easy', 'medium', 'hard'];
 
@@ -138,6 +151,26 @@ const notesMarkup = (notes: readonly number[], highlight: number) =>
     )
     .join('')}</span>`;
 
+/** Signal-style dots: ●○○ for Easy, ●●○ for Medium, ●●● for Hard. */
+const signal = (level: Difficulty) => {
+  const lit = difficultyList.indexOf(level) + 1;
+  return `<span class="sudoku-signal" aria-hidden="true">${[1, 2, 3]
+    .map(
+      (dot) =>
+        `<span class="sudoku-signal-dot" data-lit="${String(dot <= lit)}"></span>`,
+    )
+    .join('')}</span>`;
+};
+
+/** The solved/dropped table, one row per difficulty. */
+const statsRows = (stats: Stats) =>
+  difficultyList
+    .map(
+      (level) =>
+        `<tr><th scope="row">${signal(level)}${difficultyNames[level]}</th><td>${String(stats[level].solved)}</td><td>${String(stats[level].dropped)}</td></tr>`,
+    )
+    .join('');
+
 /** The first empty cell, where the selection starts. */
 const firstEmpty = (state: GameState) =>
   Math.max(
@@ -159,6 +192,7 @@ function build(container: HTMLElement) {
           .join('')}
       </div>
       <button type="button" class="sudoku-button sudoku-new">New puzzle</button>
+      <button type="button" class="sudoku-button sudoku-stats-open" aria-haspopup="dialog">Stats</button>
     </div>
     <p class="sudoku-hint-text"></p>
     <div class="sudoku-main">
@@ -173,7 +207,14 @@ function build(container: HTMLElement) {
         <div class="sudoku-generating" hidden>Generating…</div>
         <div class="sudoku-message" hidden>
           <p class="sudoku-message-text">Solved!</p>
-          <button type="button" class="sudoku-button sudoku-again">New puzzle</button>
+          <div class="sudoku-next" role="group" aria-label="Next puzzle">
+            ${difficultyList
+              .map(
+                (level, index) =>
+                  `<button type="button" class="sudoku-button sudoku-next-button" data-next="${level}" title="${difficultyNames[level]} (${String(index + 1)})">${signal(level)}<span class="sudoku-next-label"></span></button>`,
+              )
+              .join('')}
+          </div>
         </div>
       </div>
       <div class="sudoku-controls">
@@ -193,6 +234,26 @@ function build(container: HTMLElement) {
       </div>
       </div>
     </div>
+    <div class="sudoku-stats" role="dialog" aria-modal="true" aria-labelledby="sudoku-stats-title" hidden>
+      <div class="sudoku-stats-card">
+        <h2 class="sudoku-stats-title" id="sudoku-stats-title">Stats</h2>
+        <table class="sudoku-stats-table">
+          <thead><tr><th scope="col">Difficulty</th><th scope="col">Solved</th><th scope="col">Dropped</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="sudoku-stats-actions">
+          <button type="button" class="sudoku-button sudoku-stats-reset">Reset stats</button>
+          <button type="button" class="sudoku-button sudoku-stats-close">Close</button>
+        </div>
+        <div class="sudoku-stats-confirm" role="alertdialog" aria-labelledby="sudoku-stats-confirm-text" hidden>
+          <p id="sudoku-stats-confirm-text">Reset all stats? This can't be undone.</p>
+          <div class="sudoku-stats-actions">
+            <button type="button" class="sudoku-button sudoku-stats-confirm-yes">Reset</button>
+            <button type="button" class="sudoku-button sudoku-stats-confirm-no">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <p class="sudoku-visually-hidden" aria-live="polite"></p>`;
   container.append(root);
   const find = (selector: string) => {
@@ -209,7 +270,22 @@ function build(container: HTMLElement) {
     board: find('.sudoku-board'),
     cells: [...root.querySelectorAll<HTMLElement>('.sudoku-cell')],
     message: find('.sudoku-message'),
-    again: find('.sudoku-again'),
+    next: find('.sudoku-next'),
+    nextButtons: [...root.querySelectorAll<HTMLElement>('[data-next]')],
+    statsOpen: find('.sudoku-stats-open'),
+    stats: find('.sudoku-stats'),
+    statsBody: find('.sudoku-stats tbody'),
+    statsReset: find('.sudoku-stats-reset'),
+    statsClose: find('.sudoku-stats-close'),
+    confirm: find('.sudoku-stats-confirm'),
+    confirmYes: find('.sudoku-stats-confirm-yes'),
+    confirmNo: find('.sudoku-stats-confirm-no'),
+    /** Everything behind the stats dialog, made inert while it's open. */
+    behind: [
+      find('.sudoku-bar'),
+      find('.sudoku-hint-text'),
+      find('.sudoku-main'),
+    ],
     pad: find('.sudoku-pad'),
     notesToggle: find('.sudoku-notes-toggle'),
     undo: find('.sudoku-undo'),
@@ -233,13 +309,43 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
   let notesMode = false;
   /** The cell the last hint pointed at, highlighted until the next action. */
   let hinted: number | undefined;
+  let stats = readStats(ctx.storage.get(statsKey));
 
   const save = () => {
     if (generating) return;
     ctx.storage.set(gameKey(state.difficulty), { ...serialize(state) });
   };
 
+  const setStats = (next: Stats) => {
+    stats = next;
+    ctx.storage.set(statsKey, stats);
+    ui.statsBody.innerHTML = statsRows(stats);
+  };
+
   const solved = () => status(state).solved;
+
+  /** Whether a difficulty has a saved game in progress to continue. */
+  const canContinue = (level: Difficulty) =>
+    level === state.difficulty
+      ? !solved()
+      : resume(ctx.storage.get(gameKey(level)), level) !== undefined;
+
+  /** Labels the win panel's buttons: Next, or Continue for a saved game. */
+  const renderNext = () => {
+    ui.nextButtons.forEach((button) => {
+      const level = readDifficulty(button.dataset.next);
+      if (!level) return;
+      const label = canContinue(level) ? 'Continue' : 'Next';
+      const primary = level === state.difficulty;
+      button.classList.toggle('sudoku-primary', primary);
+      button.setAttribute(
+        'aria-label',
+        `${label} ${difficultyNames[level]} puzzle`,
+      );
+      const text = button.querySelector('.sudoku-next-label');
+      if (text) text.textContent = label;
+    });
+  };
 
   const render = () => {
     const { clashes, hasMove } = status(state);
@@ -284,6 +390,12 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     ui.notesToggle.setAttribute('aria-pressed', String(notesMode));
     ui.undo.toggleAttribute('disabled', generating || !hasMove || solved());
     ui.message.hidden = generating || !solved();
+    if (!ui.message.hidden) renderNext();
+  };
+
+  /** Hook for the celebration page (#48); for now it's announced. */
+  const reachMilestone = (milestone: Milestone) => {
+    ui.announcer.textContent = `${String(milestone.solved)} puzzles solved! ${ui.announcer.textContent}`;
   };
 
   const clearHint = () => {
@@ -306,7 +418,10 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     const digit = String(valueAt(state, selected));
     if (after.solved) {
       ctx.sound.play(winSound);
-      ui.announcer.textContent = 'Solved! Press Enter for a new puzzle.';
+      const result = recordSolve(stats, state.difficulty);
+      setStats(result.stats);
+      ui.announcer.textContent = `Solved! Press 1, 2 or 3 for an Easy, Medium or Hard puzzle, or Enter for ${difficultyNames[state.difficulty]}.`;
+      if (result.milestone) reachMilestone(result.milestone);
     } else if (!sound) {
       // Undo: no sound.
     } else if (after.clashes.some((cell) => !before.clashes.includes(cell))) {
@@ -397,13 +512,33 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     });
   };
 
+  /**
+   * New puzzle (or the play bar's Restart): gives up on the current one, which
+   * counts as dropped if the player made a move in it.
+   */
   const startOver = () => {
+    if (!generating && !solved()) {
+      setStats(recordDrop(stats, state.difficulty, status(state).hasMove));
+      // A reload mid-generation must not bring the dropped puzzle back.
+      ctx.storage.remove(gameKey(state.difficulty));
+    }
     generate(difficulty);
   };
 
   /** Switches difficulty: resumes its saved game, or starts one. */
   const switchTo = (level: Difficulty) => {
     if (level === difficulty) return;
+    open(level);
+  };
+
+  /** Picks the next puzzle after a solve: continues a saved game or starts one. */
+  const pickNext = (level: Difficulty) => {
+    if (generating || !solved()) return;
+    open(level);
+  };
+
+  /** Opens a difficulty: resumes its saved game, or starts one. */
+  const open = (level: Difficulty) => {
     save();
     difficulty = level;
     ctx.storage.set(levelKey, level);
@@ -456,9 +591,11 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
 
   ctx.input.onKeys(keyMap, (action) => {
     ui.root.classList.add('sudoku-keyboard');
-    if (generating) return;
+    if (generating || !ui.stats.hidden) return;
     if (solved()) {
-      if (action === 'confirm') startOver();
+      if (action === 'confirm') pickNext(state.difficulty);
+      const pick = difficultyList[Number(action.slice(6)) - 1];
+      if (action.startsWith('digit-') && pick) pickNext(pick);
       return;
     }
     if (action === 'up') move(-1, 0);
@@ -486,14 +623,64 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
     const level = readDifficulty(button?.dataset.level);
     if (level) switchTo(level);
   };
+  const onNext = (event: Event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-next]',
+    );
+    const level = readDifficulty(button?.dataset.next);
+    if (level) pickNext(level);
+  };
+
+  const showStats = (visible: boolean) => {
+    ui.stats.hidden = !visible;
+    ui.confirm.hidden = true;
+    ui.behind.forEach((element) => {
+      element.inert = visible;
+    });
+    (visible ? ui.statsClose : ui.statsOpen).focus();
+  };
+  const openStats = () => {
+    showStats(true);
+  };
+  const closeStats = () => {
+    showStats(false);
+  };
+  const askReset = () => {
+    ui.confirm.hidden = false;
+    ui.confirmNo.focus();
+  };
+  const cancelReset = () => {
+    ui.confirm.hidden = true;
+    ui.statsReset.focus();
+  };
+  const resetStats = () => {
+    setStats(emptyStats());
+    ui.confirm.hidden = true;
+    ui.statsClose.focus();
+    ui.announcer.textContent = 'Stats reset.';
+  };
+  const onStatsKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    if (ui.confirm.hidden) closeStats();
+    else cancelReset();
+  };
+
+  ui.statsBody.innerHTML = statsRows(stats);
   ui.levels.addEventListener('click', onLevel);
   ui.pad.addEventListener('click', onPad);
   ui.newPuzzle.addEventListener('click', startOver);
-  ui.again.addEventListener('click', startOver);
   ui.notesToggle.addEventListener('click', toggleNotesMode);
   ui.undo.addEventListener('click', takeBack);
   ui.hint.addEventListener('click', showHint);
   window.addEventListener('keydown', onUndoKey);
+  ui.next.addEventListener('click', onNext);
+  ui.statsOpen.addEventListener('click', openStats);
+  ui.statsClose.addEventListener('click', closeStats);
+  ui.statsReset.addEventListener('click', askReset);
+  ui.confirmNo.addEventListener('click', cancelReset);
+  ui.confirmYes.addEventListener('click', resetStats);
+  ui.stats.addEventListener('keydown', onStatsKey);
 
   render();
   if (resumed) save();
@@ -505,11 +692,17 @@ export function mount(container: HTMLElement, ctx: GameContext): GameInstance {
       ui.levels.removeEventListener('click', onLevel);
       ui.pad.removeEventListener('click', onPad);
       ui.newPuzzle.removeEventListener('click', startOver);
-      ui.again.removeEventListener('click', startOver);
       ui.notesToggle.removeEventListener('click', toggleNotesMode);
       ui.undo.removeEventListener('click', takeBack);
       ui.hint.removeEventListener('click', showHint);
       window.removeEventListener('keydown', onUndoKey);
+      ui.next.removeEventListener('click', onNext);
+      ui.statsOpen.removeEventListener('click', openStats);
+      ui.statsClose.removeEventListener('click', closeStats);
+      ui.statsReset.removeEventListener('click', askReset);
+      ui.confirmNo.removeEventListener('click', cancelReset);
+      ui.confirmYes.removeEventListener('click', resetStats);
+      ui.stats.removeEventListener('keydown', onStatsKey);
       save();
       ui.root.remove();
     },
