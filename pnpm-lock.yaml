@@ -24,6 +24,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0))
+      '@luckyfoxdesign/sudoku-generator':
+        specifier: ^1.1.2
+        version: 1.1.2
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0))
@@ -75,6 +78,15 @@ importers:
       prettier:
         specifier: ^3.10.2
         version: 3.10.2
+      sudoku-core:
+        specifier: ^4.1.1
+        version: 4.1.1
+      sudoku-gen:
+        specifier: ^1.0.3
+        version: 1.0.3
+      sudoku-toolbox:
+        specifier: ^1.1.8
+        version: 1.1.8
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -274,6 +286,9 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@luckyfoxdesign/sudoku-generator@1.1.2':
+    resolution: {integrity: sha512-JU0dInQr7dMyCnM9owJKw0PyPw7DCN1mUycL0KOEzn2wLlxQILJfIzLMAhze/C9SITZYSVWjJ4sTgWpm/vBN8w==}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -1216,6 +1231,16 @@ packages:
     resolution: {integrity: sha512-laJTa3Jb+VQpaC6DseHhF7dXVqHTfJPCRDaEbid/drOhgitgYku/letMUqOXFoWV0zIIUbjpdH2t+tYj4bQMRQ==}
     engines: {node: '>=8'}
 
+  sudoku-core@4.1.1:
+    resolution: {integrity: sha512-gOBaqLfIJiWjK96SXpbpy7Z4oCopdLmzLRy34b8yC+/D3UpGCquBxiFFSxadWvwtBU9s3y4iKKzO25H9KvJgog==}
+    engines: {node: '>=20'}
+
+  sudoku-gen@1.0.3:
+    resolution: {integrity: sha512-eYRVf4MPEk9DSyA6H0/F1Jc3xH+EY5SiSL6LYom2JcTDTEIJ9Nt8KShbClHlnJgqrUC4vH9syGCFp3R+7xG/mg==}
+
+  sudoku-toolbox@1.1.8:
+    resolution: {integrity: sha512-eYZ5OFgyNqqL/wXTMywxc6HSFwnZhC/S8qAMchALK7r02BgyQs6GWD9UWDa/Dxmb0OrGHedakQ9OPn/0u7hl6A==}
+
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
 
@@ -1627,6 +1652,8 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@luckyfoxdesign/sudoku-generator@1.1.2': {}
 
   '@oxc-project/types@0.160.0': {}
 
@@ -2463,6 +2490,14 @@ snapshots:
   strip-indent@3.0.0:
     dependencies:
       min-indent: 1.0.1
+
+  sudoku-core@4.1.1: {}
+
+  sudoku-gen@1.0.3: {}
+
+  sudoku-toolbox@1.1.8:
+    dependencies:
+      sudoku-gen: 1.0.3
 
   tailwindcss@4.3.5: {}
 
